@@ -1,0 +1,16 @@
+[
+ {
+  "L": 8,
+  "rot": 7.99e-09,
+  "rev": 6.32e-09,
+  "random_perm": 3.36e-05,
+  "replace_one_token": 0.0403
+ },
+ {
+  "L": 32,
+  "rot": 2.5e-09,
+  "rev": 5.13e-09,
+  "random_perm": 3.34e-06,
+  "replace_one_token": 0.00585
+ }
+]

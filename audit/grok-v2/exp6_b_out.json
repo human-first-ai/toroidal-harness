@@ -1,0 +1,150 @@
+{
+ "E_collapse": [
+  {
+   "L": 8,
+   "mean_pairwise_cos_before": 0.078,
+   "after_12_steps": 0.993
+  },
+  {
+   "L": 32,
+   "mean_pairwise_cos_before": 0.07,
+   "after_12_steps": 1.0
+  }
+ ],
+ "F_order_sensitivity": [
+  {
+   "L": 4,
+   "adjacent_swap_cos_distance_fold": 4.303e-05,
+   "mean_pool": 6.378e-09
+  },
+  {
+   "L": 8,
+   "adjacent_swap_cos_distance_fold": 1.043e-05,
+   "mean_pool": 4.888e-09
+  },
+  {
+   "L": 16,
+   "adjacent_swap_cos_distance_fold": 1.54e-06,
+   "mean_pool": 3.695e-09
+  },
+  {
+   "L": 32,
+   "adjacent_swap_cos_distance_fold": 1.814e-07,
+   "mean_pool": 4.292e-09
+  },
+  {
+   "L": 64,
+   "adjacent_swap_cos_distance_fold": 2.205e-08,
+   "mean_pool": 1.466e-08
+  }
+ ],
+ "F2_is_A_before_B_probe_accuracy(chance 0.5)": [
+  {
+   "L": 4,
+   "fold": 0.503,
+   "mean": 0.508,
+   "HRR": 0.931
+  },
+  {
+   "L": 8,
+   "fold": 0.497,
+   "mean": 0.5,
+   "HRR": 0.713
+  },
+  {
+   "L": 16,
+   "fold": 0.499,
+   "mean": 0.498,
+   "HRR": 0.609
+  },
+  {
+   "L": 32,
+   "fold": 0.502,
+   "mean": 0.504,
+   "HRR": 0.563
+  }
+ ],
+ "G_recall_precision_at_L(M=64 items,d=32)": [
+  {
+   "L": 1,
+   "chance_precision": 0.016,
+   "fold(StructuralFoldingMemory)": 1.0,
+   "mean-pool": 1.0,
+   "HRR(Plate 1995)": 1.0,
+   "first_token_top1_fold": 1.0,
+   "first_token_top1_mean": 1.0
+  },
+  {
+   "L": 2,
+   "chance_precision": 0.031,
+   "fold(StructuralFoldingMemory)": 0.995,
+   "mean-pool": 1.0,
+   "HRR(Plate 1995)": 0.802,
+   "first_token_top1_fold": 0.498,
+   "first_token_top1_mean": 0.501
+  },
+  {
+   "L": 4,
+   "chance_precision": 0.062,
+   "fold(StructuralFoldingMemory)": 0.94,
+   "mean-pool": 0.952,
+   "HRR(Plate 1995)": 0.377,
+   "first_token_top1_fold": 0.251,
+   "first_token_top1_mean": 0.254
+  },
+  {
+   "L": 8,
+   "chance_precision": 0.125,
+   "fold(StructuralFoldingMemory)": 0.827,
+   "mean-pool": 0.836,
+   "HRR(Plate 1995)": 0.281,
+   "first_token_top1_fold": 0.118,
+   "first_token_top1_mean": 0.124
+  },
+  {
+   "L": 16,
+   "chance_precision": 0.25,
+   "fold(StructuralFoldingMemory)": 0.775,
+   "mean-pool": 0.781,
+   "HRR(Plate 1995)": 0.324,
+   "first_token_top1_fold": 0.06,
+   "first_token_top1_mean": 0.057
+  },
+  {
+   "L": 32,
+   "chance_precision": 0.5,
+   "fold(StructuralFoldingMemory)": 0.827,
+   "mean-pool": 0.834,
+   "HRR(Plate 1995)": 0.524,
+   "first_token_top1_fold": 0.029,
+   "first_token_top1_mean": 0.027
+  }
+ ],
+ "H_forgetting_across_recursive_cycles": [
+  {
+   "cycles_since_chunk": 1,
+   "precision@8": 0.83,
+   "chance": 0.125
+  },
+  {
+   "cycles_since_chunk": 2,
+   "precision@8": 0.453,
+   "chance": 0.125
+  },
+  {
+   "cycles_since_chunk": 3,
+   "precision@8": 0.31,
+   "chance": 0.125
+  },
+  {
+   "cycles_since_chunk": 4,
+   "precision@8": 0.245,
+   "chance": 0.125
+  },
+  {
+   "cycles_since_chunk": 6,
+   "precision@8": 0.177,
+   "chance": 0.125
+  }
+ ]
+}

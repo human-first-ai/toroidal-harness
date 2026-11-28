@@ -1,0 +1,41 @@
+{
+ "runs": 8190,
+ "nan": 0,
+ "invariant_seed_violations": 0,
+ "origin_exceeds_3": 0,
+ "u_norm_err_max": 4.440892098500626e-16,
+ "u_elev_max_deg": 44.99159814268218,
+ "clamp_hit_runs": 807,
+ "clamp_hit_runs_weak": 420,
+ "clamp_hit_runs_default": 387,
+ "maxO_overall": 3,
+ "recovery": {
+  "beta=0": "30/702",
+  "beta=0.1": "276/702",
+  "beta=0.25": "532/702",
+  "beta=0.5": "684/702",
+  "beta=1": "702/702"
+ },
+ "recovery_by_rate": {
+  "rate=0.05 (beta>0)": "648/936",
+  "rate=0.18 (beta>0)": "725/936",
+  "rate=0.6 (beta>0)": "821/936"
+ },
+ "beta0_finalMeanO_range": [
+  0.008572391817757477,
+  3
+ ],
+ "betaPos_finalMeanO_max": 0.7390094445862114,
+ "alpha0_maxO": 0,
+ "sustained_maxO_default_beta025": 2.137291211092524,
+ "sustained_maxO_beta0": 3
+}
+long quiet 6000 s (3600 folds), alpha 0.15, beta 0 -> final mean|o| 2.9860 max|o| 3.0000 clampHits 46310
+long quiet 6000 s (3600 folds), alpha 0.15, beta 0.1 -> final mean|o| 0.0572 max|o| 0.0600 clampHits 0
+long quiet 6000 s (3600 folds), alpha 0.15, beta 0.25 -> final mean|o| 0.0191 max|o| 0.0200 clampHits 0
+clamp-hit runs by scenario (default constants): {"crisis":33,"ego":36,"tribal":33,"sustained":285}
+clamp-hit runs by beta (default constants): {"b0":237,"b0.1":150}
+clamp-hit runs alpha=0 (= v1 fixed origin) default constants: 0 of 1080
+clamp-hit runs alpha>0, beta>0, default constants, by scenario: {"crisis":9,"ego":9,"tribal":9,"sustained":123}
+beta=0.25 non-recovered by alpha: {"a0.05":60,"a0.15":48,"a0.3":29,"a0.5":27,"a0.8":3,"a1":3} by rate: {"f0.18":56,"f0.6":33,"f0.05":81} by weak: {"weakfalse":141,"weaktrue":29}
+default settings per scenario: [{"scn":"none","peakMeanO":0.004,"finalMeanO":0.015,"maxO":0.016,"clamp":0,"folds":61,"minW":0.25},{"scn":"crisis","peakMeanO":0.071,"finalMeanO":0.0238,"maxO":0.113,"clamp":0,"folds":61,"minW":0.25},{"scn":"ego","peakMeanO":0.054,"finalMeanO":0.0215,"maxO":0.118,"clamp":0,"folds":61,"minW":0.25},{"scn":"tribal","peakMeanO":0.06,"finalMeanO":0.0224,"maxO":0.122,"clamp":0,"folds":61,"minW":0.25},{"scn":"gratitude","peakMeanO":0.003,"finalMeanO":0.0149,"maxO":0.016,"clamp":0,"folds":60,"minW":0.25},{"scn":"sustained","peakMeanO":0.469,"finalMeanO":0.0724,"maxO":0.756,"clamp":0,"folds":113,"minW":0.25}]

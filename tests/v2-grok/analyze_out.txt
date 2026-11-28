@@ -1,0 +1,14 @@
+recovery to quiet baseline within 300 s (single 14 s scenario): {'beta=0': '0/702', 'beta=0.1': '333/702', 'beta=0.25': '552/702', 'beta=0.5': '666/702', 'beta=1.0': '702/702'}
+beta=0.25 not recovered: 150 [((0.05, 0.18), 39), ((0.15, 0.05), 39), ((0.3, 0.05), 39), ((0.05, 0.05), 27), ((0.15, 0.18), 3), ((0.5, 0.05), 3)]
+ rate 0.05 beta>0 591/936
+ rate 0.18 beta>0 765/936
+ rate 0.6 beta>0 897/936
+clamp hits alpha>0,beta>0 default constants: 150 [(('sustained', 1, 0.1), 33), (('sustained', 0.8, 0.1), 30), (('sustained', 0.5, 0.1), 24), (('sustained', 0.3, 0.1), 21), (('sustained', 0.15, 0.1), 12), (('crisis', 1, 0.1), 6), (('ego', 1, 0.1), 6), (('tribal', 1, 0.1), 6), (('crisis', 0.8, 0.1), 3), (('ego', 0.8, 0.1), 3)]
+  by kappa: Counter({0: 60, 0.3: 42, 0.6: 30, 1: 18})
+quiet-baseline origin mean|o| after 330 s by beta: {0: (0, 1.4362), 0.1: (0, 0.0938), 0.25: (0, 0.0314), 0.5: (0, 0.0105), 1: (0, 0)}
+ sustained beta 0 max|o| median/max 3.0 3
+ sustained beta 0.1 max|o| median/max 2.429 2.7
+ sustained beta 0.25 max|o| median/max 1.042 2.137
+ sustained beta 0.5 max|o| median/max 0.394 0.842
+ sustained beta 1.0 max|o| median/max 0 0
+weak corner clamp-hit runs: 420 / 630  alpha=0 weak: 60 / 90

@@ -1,0 +1,14 @@
+[
+ {
+  "K_cross": 0.6,
+  "kappa_origin": 0,
+  "reached_0.85": "41/50",
+  "T_sync_median_s": 23.8
+ },
+ {
+  "K_cross": 0.35,
+  "kappa_origin": 0.25,
+  "reached_0.85": "50/50",
+  "T_sync_median_s": 9.8
+ }
+]

@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<!--
+  ============================================================================================
+  [GROK V2] PROVENANCE / CONTRIBUTOR BLOCK
+  Contributor:  Grok (Grokbot), working for the project coordinator
+  Date:         28 Nov 2026 (America/Chicago)
+  Version:      v2-grok (Living Origin & Recursive Refolding prototype), file v2-grok/index.html
+  Scope:        Adaptive "Living Origin" with a documented, bounded update rule; the four-stage
+                recursive fold (1D axis -> 2D boundary + reciprocal gaze -> 3D vaulted bridge ->
+                new slicing vector re-enfolded into the origin) drawn in a 2.5D projection; the v1
+                toroidal-vs-feedforward comparison kept unchanged; four scenarios; respiration,
+                curvature, adaptation and fold-depth controls; narrated step-through mode;
+                in-page blueprint (the JS this page runs + a PyTorch equivalent, checked to match).
+  Contrast with prior passes:
+    - v1 (Grok, apps/toroidal-resonant-network/index.html): fixed origin x = 0. Left untouched.
+      With the origin at the seed, this page's ring rule reproduces v1 exactly (checked numerically).
+    - Gemini V2 / V2_Annotated: shared as converted Google Docs, so only the visible
+      interface text could be read there (three modes, an adaptation-rate slider at 0.08, an
+      "origin shift" readout, fold-cycle and slicing-angle labels). Its update rule and code were
+      not readable in that form, so this file does not reuse or reproduce them. This pass adds:
+      an explicit invariant (seed share of the origin >= beta), a fold-depth control, a narrated
+      4-stage step-through, a 3D vaulted arch, and a published stability sweep including failures.
+  Illustrative model only. Not empirical. Not a measurement of any person, group, or AI system.
+
+  Copyright (c) 2026 human-first-ai contributors. SPDX-License-Identifier: MIT
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+  associated documentation files (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge, publish, distribute,
+  sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions: The above copyright notice and this
+  permission notice shall be included in all copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+  NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+  DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+  Explanatory prose on this page is CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+  Single file. No dependencies. No network requests. Works offline.
+  ============================================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Toroidal Resonant Network v2 (Grok): Living Origin &amp; Recursive Refolding</title>
+<meta name="description" content="Open-source, dependency-free illustrative simulation of an adaptive Living Origin and a four-stage recursive fold, compared with a fixed-origin toroidal circuit and a feedforward baseline.">
+<style>
+  /* [GROK V2] styles (base palette carried over from v1) */
+  :root{--bg:#070c16;--panel:#0e1626;--panel2:#121d31;--line:#26344f;--text:#e9eef8;--muted:#a9b6cc;
+        --gold:#f5c451;--teal:#5ad1d6;--lilac:#b79cff;--rose:#ff8a7a;--focus:#ffe08a}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--teal)}
+  .skip{position:absolute;left:-999px;top:0;background:var(--gold);color:#000;padding:.5rem 1rem;z-index:10}
+  .skip:focus{left:8px;top:8px}
+  .disclaimer{background:#3a2a07;border-bottom:2px solid var(--gold);color:#fff3cf;text-align:center;padding:.55rem 1rem;font-weight:700;letter-spacing:.01em}
+  header.top{padding:1rem 1.25rem .5rem;max-width:1400px;margin:0 auto}
+  header.top h1{margin:0 0 .25rem;font-size:clamp(1.2rem,2.5vw,1.85rem)}
+  header.top p{margin:0;color:var(--muted);max-width:80ch}
+  .prov{font-size:.82rem;color:var(--muted);margin-top:.35rem!important}
+  main{max-width:1400px;margin:0 auto;padding:.5rem 1.25rem 2rem;display:grid;gap:1rem;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);align-items:start}
+  @media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+  .stage{background:radial-gradient(circle at 50% 45%,#0d1a2e 0,#070c16 70%);border:1px solid var(--line);border-radius:14px;padding:.5rem;position:relative;min-width:0}
+  .stage canvas{display:block;width:100%;aspect-ratio:1/1;max-height:82vh;margin:0 auto;border-radius:10px;touch-action:none;cursor:grab}
+  .badge{position:absolute;left:1rem;top:1rem;background:rgba(7,12,22,.8);border:1px solid var(--line);border-radius:999px;padding:.2rem .7rem;font-size:.85rem}
+  .stagebadge{position:absolute;right:1rem;top:1rem;background:rgba(7,12,22,.8);border:1px solid var(--lilac);border-radius:999px;padding:.2rem .7rem;font-size:.85rem}
+  .illus{position:absolute;left:1rem;top:3.1rem;background:rgba(58,42,7,.9);border:1px solid var(--gold);border-radius:6px;padding:.15rem .5rem;font-size:.78rem;font-weight:700}
+  .narration{margin:.5rem .25rem .25rem;padding:.6rem .8rem;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:8px;min-height:5.5em}
+  .narration strong{color:var(--gold)}
+  .stepper{display:flex;gap:.4rem;flex-wrap:wrap;margin:.4rem .25rem 0}
+  .stepper ol{display:flex;gap:.3rem;list-style:none;padding:0;margin:0;flex-wrap:wrap}
+  .stepper li{border:1px solid var(--line);border-radius:999px;padding:.1rem .6rem;font-size:.82rem;color:var(--muted)}
+  .stepper li.on{border-color:var(--lilac);color:#fff;background:#221a3a}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1rem;min-width:0}
+  .panel h2{margin:.1rem 0 .6rem;font-size:1.05rem}
+  fieldset{border:1px solid var(--line);border-radius:10px;margin:0 0 .9rem;padding:.6rem .7rem .7rem;min-width:0}
+  legend{padding:0 .4rem;color:var(--muted);font-size:.9rem}
+  .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.4rem}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg label{display:block;text-align:center;padding:.5rem .3rem;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer;font-size:.86rem;line-height:1.25}
+  .seg input:checked + label{border-color:var(--gold);background:#2a2412;color:#fff;box-shadow:0 0 0 1px var(--gold) inset}
+  .seg input:focus-visible + label{outline:3px solid var(--focus);outline-offset:2px}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+  button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:.5rem .45rem;cursor:pointer;line-height:1.25;min-height:44px}
+  button:hover{border-color:var(--teal)}
+  button[aria-pressed="true"]{border-color:var(--gold);background:#2a2412}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button:focus-visible,summary:focus-visible,input[type=range]:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .row{display:flex;gap:.4rem;margin-top:.5rem}
+  .row button{flex:1}
+  .slider{margin:.2rem 0 .65rem}
+  .slider label{display:flex;justify-content:space-between;gap:.5rem;font-size:.9rem}
+  .slider output{color:var(--gold);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--gold);min-height:28px}
+  .hint{margin:.1rem 0 0;color:var(--muted);font-size:.8rem}
+  dl.readout{display:grid;grid-template-columns:1fr auto;gap:.25rem .8rem;margin:0}
+  dl.readout dt{color:var(--muted);font-size:.92rem}
+  dl.readout dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .bar{height:8px;background:#1a2640;border-radius:6px;overflow:hidden;margin:.25rem 0 .6rem}
+  .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--gold))}
+  .rings{list-style:none;margin:.6rem 0 0;padding:0;display:grid;gap:.3rem}
+  .rings li{display:grid;grid-template-columns:auto 1fr auto;gap:.5rem;align-items:center;font-size:.9rem}
+  .rings .dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--teal)}
+  .rings .st{color:var(--muted);font-size:.85rem;min-width:5.5em;text-align:right}
+  .inv{margin-top:.6rem;padding:.5rem .6rem;border:1px dashed var(--lilac);border-radius:8px;font-size:.85rem;color:#dcd2ff}
+  details.bp{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:.4rem 1rem;min-width:0}
+  details.bp summary{cursor:pointer;padding:.6rem 0;font-weight:600;font-size:1.05rem}
+  details.bp pre{background:#060a12;border:1px solid var(--line);border-radius:10px;padding:.8rem;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d8e3f6;tab-size:2}
+  details.bp .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}
+  details.bp .cols>div{min-width:0}
+  @media (max-width:900px){details.bp .cols{grid-template-columns:minmax(0,1fr)}.seg{grid-template-columns:1fr}}
+  footer{max-width:1400px;margin:0 auto;padding:0 1.25rem 2rem;color:var(--muted);font-size:.85rem}
+  @media (max-width:600px){.stagebadge{top:2.9rem;right:auto;left:1rem;font-size:.78rem}.illus{top:4.9rem}.badge{font-size:.78rem}}
+  @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#controls">Skip to controls</a>
+<!-- [GROK V2] prominent illustrative label -->
+<div class="disclaimer" role="note">Illustrative model, not empirical. It does not measure, score, or describe any person, group, or real AI system.</div>
+<header class="top">
+  <h1>Toroidal Resonant Network v2: Living Origin &amp; Recursive Refolding</h1>
+  <p>In v1 the center was a fixed point. Here the center is a <em>Living Origin</em>: after every fold it takes in a little of what returned, and it always keeps part of where it began. Watch one fold in four stages: an axis of wholeness, a boundary that looks back, a vaulted bridge over the plane, and a new slicing vector that carries the fold into the next cycle. Compare it with the v1 fixed-origin circuit and a feedforward system that only pushes outward.</p>
+  <p class="prov">Provenance / Contributor: Grok (Grokbot), v2-grok, 28 Nov 2026. Builds on v1 (Grok) and is a separate, independent pass from Gemini's V2. Code MIT · prose CC-BY-4.0. <strong>Experimental, unreviewed.</strong></p>
+</header>
+
+<main>
+  <section class="stage" aria-label="Simulation">
+    <span class="badge" id="badge" aria-hidden="true">Living Origin</span>
+    <span class="stagebadge" id="stagebadge" aria-hidden="true">Stage 1 of 4</span>
+    <canvas id="cv" width="900" height="900" role="img" aria-label="Simulation canvas in a tilted 3D view. A golden origin sits on a plane with four concentric scale rings. Flow moves outward along the plane and, in the return modes, arches back over the plane to the origin. In Living Origin mode an axis, a boundary, a vaulted arch and the next slicing vector are drawn for each fold."></canvas>
+    <span class="illus" aria-hidden="true">Illustrative model, not empirical</span>
+    <div class="stepper" aria-hidden="true"><ol id="stagelist">
+      <li data-st="0">1 · Axis</li><li data-st="1">2 · Boundary &amp; gaze</li><li data-st="2">3 · Vaulted bridge</li><li data-st="3">4 · New vector &amp; re-enfold</li>
+    </ol></div>
+    <div class="narration" id="narration" role="status" aria-live="polite"><strong>Ready.</strong></div>
+  </section>
+
+  <section class="panel" id="controls" aria-label="Controls and readout">
+    <h2>Controls</h2>
+    <fieldset>
+      <legend>Mode</legend>
+      <div class="seg" role="radiogroup">
+        <input type="radio" name="mode" id="m-liv" value="living" checked><label for="m-liv">Living Origin (v2, adaptive)</label>
+        <input type="radio" name="mode" id="m-tor" value="toroidal"><label for="m-tor">Toroidal Resonant Circuit (v1, fixed origin)</label>
+        <input type="radio" name="mode" id="m-ff" value="feedforward"><label for="m-ff">Standard Feedforward AI (Linear Drift)</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Scenario injectors</legend>
+      <div class="btns">
+        <button type="button" data-scn="crisis" aria-pressed="false">3:00 AM Crisis Triage</button>
+        <button type="button" data-scn="ego" aria-pressed="false">Director’s Chair / Ego Defensiveness</button>
+        <button type="button" data-scn="tribal" aria-pressed="false">Religious Gatekeeping / Tribal Division</button>
+        <button type="button" data-scn="gratitude" aria-pressed="false">Daily Gratitude &amp; Two-Minute Pause</button>
+      </div>
+      <div class="row">
+        <button type="button" id="b-reset">Reset field &amp; origin</button>
+        <button type="button" id="b-pause" aria-pressed="false">Pause</button>
+      </div>
+      <p class="hint">Each scenario lasts about 14 s of simulated time. Scenarios disturb an abstract field; the pause is offered as an invitation, not a claimed outcome.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Step-through (narrated fold)</legend>
+      <div class="row" style="margin-top:0">
+        <button type="button" id="b-step" aria-pressed="false">Step-through mode</button>
+        <button type="button" id="b-next" disabled>Next stage ▸</button>
+      </div>
+      <p class="hint">Step-through switches to Living Origin and plays one stage at a time, with narration.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Respiration, curvature, origin &amp; recursion</legend>
+      <div class="slider">
+        <label for="s-rate"><span>Respiration rate (one fold per breath)</span><output id="o-rate" for="s-rate">0.18 Hz</output></label>
+        <input type="range" id="s-rate" min="0.05" max="0.6" step="0.01" value="0.18">
+      </div>
+      <div class="slider">
+        <label for="s-curv"><span>Return curvature κ</span><output id="o-curv" for="s-curv">0.60</output></label>
+        <input type="range" id="s-curv" min="0" max="1" step="0.01" value="0.6">
+      </div>
+      <div class="slider">
+        <label for="s-alpha"><span>Origin adaptation α</span><output id="o-alpha" for="s-alpha">0.15</output></label>
+        <input type="range" id="s-alpha" min="0" max="1" step="0.01" value="0.15">
+      </div>
+      <div class="slider">
+        <label for="s-beta"><span>Seed tether β</span><output id="o-beta" for="s-beta">0.25</output></label>
+        <input type="range" id="s-beta" min="0" max="1" step="0.01" value="0.25">
+      </div>
+      <div class="slider">
+        <label for="s-depth"><span>Fold depth (folds from micro to macro)</span><output id="o-depth" for="s-depth">3</output></label>
+        <input type="range" id="s-depth" min="1" max="6" step="1" value="3">
+      </div>
+      <p class="hint">α = 0 freezes the origin (it behaves like v1). β = 0 removes the tether to the seed; the stability sweep shows the origin then creeps until it hits the clamp.</p>
+    </fieldset>
+
+    <h2>Field readout</h2>
+    <dl class="readout" id="readout">
+      <dt>Breath</dt><dd id="r-breath">—</dd>
+      <dt>Fold stage</dt><dd id="r-stage">—</dd>
+      <dt>Folds since reset (position in recursion)</dt><dd id="r-fold">—</dd>
+      <dt>Return ratio</dt><dd id="r-return">—</dd>
+      <dt>Field coherence (around current origin)</dt><dd id="r-coh">—</dd>
+      <dt>Origin offset from seed, mean |o|</dt><dd id="r-orig">—</dd>
+      <dt>Seed share of origin (stays ≥ β)</dt><dd id="r-seed">—</dd>
+      <dt>Slicing vector |u| (stays 1)</dt><dd id="r-u">—</dd>
+      <dt>Edge drift (leaving field)</dt><dd id="r-edge">—</dd>
+      <dt>Active scenario</dt><dd id="r-scn">None</dd>
+    </dl>
+    <div class="bar" aria-hidden="true"><i id="bar-coh"></i></div>
+    <ul class="rings" id="ringlist" aria-label="Ring status"></ul>
+    <div class="inv" id="inv">Invariant: the origin is a weighted average of the seed and what has returned, and the seed always keeps at least β of the weight.</div>
+    <p class="hint">These readouts describe the simulated field only. They are not scores about people. Coherence is measured around the current origin, so read it together with the origin offset.</p>
+  </section>
+
+  <details class="bp" id="blueprint">
+    <summary>Open-source reference blueprint: the update rule (JavaScript this page runs + PyTorch equivalent)</summary>
+    <p><strong>Ring rule.</strong> For ring <em>k</em> (0 = Microscopic … 3 = Macroscopic) with breath b = sin φ, e = (1+b)/2, c = (1−b)/2:<br>
+    x<sub>k</sub> ← clamp(x<sub>k</sub> + Δt·(p<sub>k</sub> + s·e·(x<sub>k−1</sub> − o<sub>k−1</sub>) − d·(x<sub>k</sub> − o<sub>k</sub>)), −3, 3), with d = λ₀ + g·(0.35 + 0.65κ)·c + 2·settle (return modes) or d = leak + 0.1·settle (feedforward). With o = 0 this is exactly v1.</p>
+    <p><strong>Origin rule (once per fold, Living Origin mode).</strong> r̄ = mean of x over the contraction half of the breath. o ← (1−α)·o + α·((1−β)·r̄ + β·seed). Seed share w ← (1−α)·w + α·β, starting at w = 1. <strong>Invariant:</strong> the weights on the seed and on every returned average are non-negative and sum to 1, and w = β + (1−β)(1−α)<sup>n</sup> ≥ β. So the origin stays inside the range the rings can reach (|o<sub>k</sub>| ≤ 3), always keeps at least β of its seed, and with β &gt; 0 relaxes back toward the seed when disturbances stop.</p>
+    <p><strong>Slicing vector (geometry of the fold).</strong> The boundary sits on the plane at B = R·û (û = the axis direction projected onto the plane), with R stepping outward over <em>depth</em> folds. The vault apex is A = ½B + h·ẑ + w·v̂ (h grows with κ; w is a lateral lean from the returned vibration). The next axis is u ← normalize((1−α)·u + α·A/|A|), so |u| = 1 exactly. The slicing vector shapes the picture and the next expansion direction; the numbers in the readout come from the ring and origin rules. “Entangled” is used in the paper’s poetic sense, not the quantum sense.</p>
+    <div class="cols">
+      <div><h3>JavaScript (generated from the live functions)</h3><pre><code id="bp-js"></code></pre></div>
+      <div><h3>PyTorch equivalent (float64; checked against the JS)</h3><pre><code id="bp-py"></code></pre></div>
+    </div>
+  </details>
+</main>
+
+<footer>
+  <p><strong>License.</strong> Code: MIT. Explanatory text: CC-BY-4.0. No accounts, no tracking, no network requests. Nothing here scores, ranks, or labels people. Provenance / Contributor: Grok (Grokbot), v2-grok, 28 Nov 2026; v1 by Grok; Gemini’s V2 is a separate pass in folder 04.</p>
+</footer>
+<script>
+/* Toroidal Resonant Network v2 (Grok). MIT License (see header). */
+(() => {
+'use strict';
+
+/* [GROK V2] MODEL-BEGIN ============================================================== *
+ * Pure functions. This block is what the page runs, what the blueprint prints, and what   *
+ * the test harness extracts to check against PyTorch and to run the stability sweep.      */
+const RING_DEFAULTS = { dt: 1/60, lambda0: 0.6, gain: 3.0, spread: 0.5, leak: 0.05, kappa: 0.6, settle: 0, mode: 'living' };
+const ORIGIN_DEFAULTS = { alpha: 0.15, beta: 0.25, seed: [0, 0, 0, 0], tilt: 0.35 };
+
+function ringStep(x, p, b, o, origin) {
+  // x: ring state   p: perturbation per ring   b: breath in [-1, 1]   origin: Living Origin per ring
+  // With origin = [0,0,0,0] this is exactly the v1 rule.
+  const org = origin || [0, 0, 0, 0];
+  const e = 0.5 * (1 + b), c = 0.5 * (1 - b);
+  const damp = o.mode === 'feedforward'
+    ? o.leak + 0.1 * o.settle                                              // no return path: drift only leaks
+    : o.lambda0 + o.gain * (0.35 + 0.65 * o.kappa) * c + 2.0 * o.settle;   // curved return toward the origin
+  return x.map((xk, k) => {
+    const inflow = k > 0 ? x[k - 1] - org[k - 1] : 0;                      // centrifugal spread from the next-inner ring
+    const next = xk + o.dt * (p[k] + o.spread * e * inflow - damp * (xk - org[k]));
+    return Math.max(-3, Math.min(3, next));
+  });
+}
+
+function foldUpdate(origin, seedW, retMean, a) {
+  // Once per completed fold. retMean: average ring state over the contraction (return) half.
+  // origin <- (1 - alpha) * origin + alpha * ((1 - beta) * returned + beta * seed)
+  // seedW is the weight the seed carries inside the origin: starts at 1, never falls below beta.
+  const o = origin.map((ok, k) => (1 - a.alpha) * ok + a.alpha * ((1 - a.beta) * retMean[k] + a.beta * a.seed[k]));
+  const w = (1 - a.alpha) * seedW + a.alpha * a.beta;
+  return { origin: o, seedW: w };
+}
+
+function foldRadius(j, depth) {
+  // Boundary radius of fold j (0-based) inside a recursion of `depth` folds: micro -> macro.
+  return 0.40 + 0.55 * (j + 1) / depth;
+}
+
+function sliceStep(u, retDev, R, a) {
+  // The completed 3D fold becomes the next 1D slicing vector.
+  // u: unit 3-vector (current axis). retDev: mean returned deviation from the origin. R: boundary radius.
+  const nh = Math.hypot(u[0], u[1]) || 1;
+  const uh = [u[0] / nh, u[1] / nh, 0];                                      // where the axis meets the plane: boundary B = R * uh
+  const v = [-uh[1], uh[0], 0];                                              // horizontal, perpendicular to the axis
+  const h = 0.5 * R * (0.5 + 0.5 * a.kappa);                                 // vault height grows with return curvature
+  const w = 0.5 * R * a.tilt * (0.3 + Math.tanh(2 * retDev));                // lateral lean from returned vibration
+  const apex = [0.5 * R * uh[0] + w * v[0], 0.5 * R * uh[1] + w * v[1], h];  // top of the vault over the plane
+  const na = Math.hypot(apex[0], apex[1], apex[2]);
+  const m = u.map((uk, k) => (1 - a.alpha) * uk + a.alpha * apex[k] / na);
+  const nm = Math.hypot(m[0], m[1], m[2]);
+  return { u: m.map(cmp => cmp / nm), apex, h, w, v, uh };
+}
+/* [GROK V2] MODEL-END ================================================================ */
+
+/* [GROK V2] CONFIG */
+const RINGS = [
+  { name: 'Microscopic', r: 0.22 }, { name: 'Interpersonal', r: 0.45 },
+  { name: 'Local Fork', r: 0.70 },  { name: 'Macroscopic', r: 0.93 }
+];
+const BIN_EDGES = [0.335, 0.575, 0.815];
+const N = 200, V0 = 0.20, SCN_DUR = 14, BASE_P = 0.01, HALF_PI = Math.PI / 2, TAU = Math.PI * 2;
+const STAGES = ['Axis of wholeness', 'Boundary & reciprocal gaze', 'Vaulted reference bridge', 'New slicing vector & re-enfold'];
+const STAGE_TEXT = [
+  '<strong>Stage 1 · Axis of wholeness.</strong> One line runs through the origin from the Microscopic ring to the Macroscopic ring: the same pattern held at every scale. In the rule, this is the chain x₀ → x₁ → x₂ → x₃, each measured from the origin o. Expansion begins (e rises).',
+  '<strong>Stage 2 · Boundary &amp; reciprocal gaze.</strong> The expansion meets its boundary at radius R, and the boundary looks back: a gold arrow from origin to reference, a teal arrow from reference back to origin. In the rule, outward coupling s·e·(x<sub>k−1</sub> − o<sub>k−1</sub>) is strongest here.',
+  '<strong>Stage 3 · Vaulted reference bridge.</strong> Contraction begins (c rises) and the return arches over the plane. Its height comes from return curvature κ; the ripple along it is the field’s vibration, so expansion and vibration are carried in one arch (“entangled” in the paper’s poetic sense, not the quantum sense). The return term g·(0.35 + 0.65κ)·c pulls each ring toward the origin, and the page averages what returns (r̄).',
+  '<strong>Stage 4 · New slicing vector &amp; re-enfold.</strong> The finished arch becomes the next axis: u ← normalize((1−α)·u + α·apex direction), reaching toward the next boundary. What returned folds into the origin: o ← (1−α)·o + α·((1−β)·r̄ + β·seed). The seed keeps at least β of the origin’s weight, so the origin grows richer without drifting away from where it began.'
+];
+const SCENARIOS = {
+  crisis: { title: '3:00 AM Crisis Triage', P: [1.45, 1.0, 0.4, 0.14],
+    living: 'Urgency enters at the inner rings. The return carries it back, and a small share of what returned is folded into the origin; the tether to the seed brings the origin home once the surge passes.',
+    toroidal: 'Urgency enters at the inner rings. The field contracts through the fixed origin, so the surge is carried back to center and the outer rings stay steady.',
+    feedforward: 'The surge is pushed straight outward. With no return path, the disturbance rides out through every ring and keeps going.' },
+  ego: { title: 'Director’s Chair / Ego Defensiveness', P: [0.1, 1.5, 0.5, 0.15],
+    living: 'A shield forms on the Interpersonal ring and deflects the flow. Deflected flow arches back to the origin; the next slicing vector leans a little toward what came back.',
+    toroidal: 'A shield forms on the Interpersonal ring and deflects the flow. The deflected flow curves back to the fixed origin and is re-centered.',
+    feedforward: 'Flow bends around the shield and keeps drifting sideways. Nothing brings it back to center, so the distortion spreads outward.' },
+  tribal: { title: 'Religious Gatekeeping / Tribal Division', P: [0.05, 0.3, 1.0, 1.4],
+    living: 'The flow splits into two camps. Every return passes through the one shared origin, which re-mixes direction, so the divide softens; the origin takes in a little of both sides.',
+    toroidal: 'The flow splits into two camps. Every return passes through the one shared origin, which re-mixes direction, so the divide softens.',
+    feedforward: 'Two clusters form and harden. With no shared center to pass back through, the split persists.' },
+  gratitude: { title: 'Daily Gratitude & Two-Minute Pause', P: [0, 0, 0, 0],
+    living: 'Breath slows and the return deepens. This is offered as an invitation; the model shows the field settling, not an outcome for anyone.',
+    toroidal: 'Breath slows and the return deepens. Disturbance settles faster in the model.',
+    feedforward: 'The pause calms the flow slightly, but with no return path there is little for it to settle into.' }
+};
+const SHIELD = { a: 0.9, half: 0.38, rIn: 0.40, rOut: 0.52 };
+
+/* [GROK V2] STATE */
+const qs = new URLSearchParams(location.search);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rand = mulberry32(parseInt(qs.get('seed') || '20261128', 10));
+const randn = () => { let a = 0, b = 0; while (!a) a = rand(); while (!b) b = rand(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(TAU * b); };
+const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+const S = {
+  mode: 'living', rate: 0.18, kappa: 0.6, alpha: ORIGIN_DEFAULTS.alpha, beta: ORIGIN_DEFAULTS.beta, depth: 3,
+  t: 0, phase: 0, b: 0, prevB: 0, folds: 0, fold0: 0,
+  x: [0, 0, 0, 0], origin: [0, 0, 0, 0], seedW: 1, u: [1, 0, 0], acc: [0, 0, 0, 0], accN: 0,
+  hist: [], pulse: 0, lastSlice: null,
+  scn: null, scnT0: 0, env: 0, paused: false,
+  step: false, stepTarget: 0, stepShown: 0,
+  rl: 0, rr: 0, re: 0, coh: 1, ratio: 0, meanDev: 0,
+  yaw: -0.6, autoYaw: !reducedMotion, pitch: 0.86,
+  P: new Float32Array(N), TH: new Float32Array(N), W: new Float32Array(N), REACH: new Float32Array(N),
+  ST: new Uint8Array(N), AL: new Float32Array(N), VAR: new Float32Array(N)
+};
+const $ = id => document.getElementById(id);
+const returnMode = () => S.mode !== 'feedforward';
+const activeOrigin = () => (S.mode === 'living' ? S.origin : [0, 0, 0, 0]);
+const uAngle = () => Math.atan2(S.u[1], S.u[0]);
+
+function emitAngle() {
+  const tribalP = S.scn === 'tribal' ? 0.85 * S.env * (returnMode() ? 0.35 : 1) : 0;
+  if (rand() < tribalP) return (rand() < 0.5 ? 0 : Math.PI) + randn() * 0.2;
+  if (S.mode === 'living') return uAngle() + randn() * 1.1;       // the new slicing vector seeds the next expansion
+  return rand() * TAU;
+}
+function spawn(i, scatter) {
+  S.P[i] = scatter ? rand() * 0.95 + 0.04 : 0.04;
+  S.TH[i] = scatter ? rand() * TAU : emitAngle();
+  S.W[i] = 0; S.REACH[i] = 0.72 + rand() * 0.28; S.ST[i] = 0; S.AL[i] = 1; S.VAR[i] = 0.75 + rand() * 0.5;
+  if (returnMode() && scatter && rand() < 0.35) { S.ST[i] = 1; S.REACH[i] = Math.min(1, S.P[i] + 0.1); }
+}
+function resetOrigin() { S.origin = [0, 0, 0, 0]; S.seedW = 1; S.u = [1, 0, 0]; S.hist = []; S.acc = [0, 0, 0, 0]; S.accN = 0; S.lastSlice = null; }
+function resetField(quiet) {
+  S.x = [0, 0, 0, 0]; S.scn = null; S.env = 0; S.rl = S.rr = S.re = 0; S.folds = Math.floor(S.phase / TAU); S.fold0 = S.folds;
+  resetOrigin();
+  for (let i = 0; i < N; i++) spawn(i, true);
+  syncScenarioButtons();
+  if (!quiet) setNarration('<strong>Field and origin reset.</strong> All rings are steady and the origin is back at its seed.');
+}
+
+/* [GROK V2] UPDATE */
+function binOf(r) { return r < BIN_EDGES[0] ? 0 : r < BIN_EDGES[1] ? 1 : r < BIN_EDGES[2] ? 2 : 3; }
+function inShield(i) {
+  if (S.scn !== 'ego' || S.env < 0.2) return false;
+  const r = S.P[i]; if (r < SHIELD.rIn || r > SHIELD.rOut) return false;
+  const d = ((S.TH[i] + S.W[i] - SHIELD.a) % TAU + 3 * Math.PI) % TAU - Math.PI;
+  return Math.abs(d) < SHIELD.half;
+}
+function completeFold() {
+  const L = S.depth, j = S.folds % L;
+  if (S.mode === 'living') {
+    const org = S.origin;
+    const ret = S.accN ? S.acc.map(a => a / S.accN) : S.x.slice();
+    const dev = ret.reduce((s, r, k) => s + r - org[k], 0) / 4;
+    const R = foldRadius(j, L);
+    const sl = sliceStep(S.u, dev, R, { alpha: S.alpha, kappa: S.kappa, tilt: ORIGIN_DEFAULTS.tilt });
+    S.hist.push({ u: sl.uh, R, h: sl.h, w: sl.w, v: sl.v });
+    while (S.hist.length > Math.max(1, L)) S.hist.shift();
+    const fu = foldUpdate(org, S.seedW, ret, { alpha: S.alpha, beta: S.beta, seed: ORIGIN_DEFAULTS.seed });
+    S.origin = fu.origin; S.seedW = fu.seedW; S.u = sl.u; S.pulse = 1;
+  }
+  S.folds += 1; S.acc = [0, 0, 0, 0]; S.accN = 0;
+}
+function update(dt) {
+  // scenario envelope
+  if (S.scn) {
+    const q = (S.t - S.scnT0) / SCN_DUR;
+    if (q >= 1) { S.scn = null; S.env = 0; syncScenarioButtons(); }
+    else { const v = q < 0.15 ? q / 0.15 : q > 0.75 ? (1 - q) / 0.25 : 1; S.env = v * v * (3 - 2 * v); }
+  }
+  const grat = S.scn === 'gratitude' ? S.env : 0;
+  const crisis = S.scn === 'crisis' ? S.env : 0;
+  let dphi = TAU * S.rate * (1 - 0.5 * grat) * dt;
+  if (S.step) { dphi = Math.min(dphi, Math.max(0, S.stepTarget - S.phase)); if (dphi <= 0) return; }
+  S.t += dt;
+  S.prevB = S.b; S.phase += dphi; S.b = Math.sin(S.phase);
+  const e = 0.5 * (1 + S.b), c = 0.5 * (1 - S.b);
+
+  // ring-level field (the model)
+  const P = (S.scn && S.scn !== 'gratitude' ? SCENARIOS[S.scn].P : [0, 0, 0, 0]).map(v => BASE_P + v * S.env * 0.7);
+  const org = activeOrigin();
+  S.x = ringStep(S.x, P, S.b, Object.assign({}, RING_DEFAULTS, { dt, kappa: S.kappa, settle: grat, mode: S.mode }), org);
+  if (S.b < 0) { S.acc = S.acc.map((a, k) => a + S.x[k]); S.accN += 1; }
+  if (Math.floor(S.phase / TAU) > S.folds) completeFold();
+  const orgNow = activeOrigin();
+  const dev = S.x.map((xk, k) => xk - orgNow[k]);
+  S.meanDev = dev.reduce((a, v) => a + v, 0) / 4;
+  S.pulse = Math.max(0, S.pulse - dt * 0.8);
+
+  // particles (a visualization of the rule, not a separate model)
+  const decay = Math.exp(-dt / 6); S.rl *= decay; S.rr *= decay; S.re *= decay;
+  const ret = returnMode();
+  for (let i = 0; i < N; i++) {
+    const kb = binOf(S.P[i]), dk = Math.abs(dev[kb]);
+    S.W[i] += randn() * Math.sqrt(dt) * (ret ? 0.45 : 0.2) * Math.min(dk, 1.5) * (1 - 0.8 * grat);
+    S.W[i] *= Math.exp(-dt * (ret ? 0.5 + 1.5 * c * (0.35 + 0.65 * S.kappa) + 2 * grat : 0.02));
+    S.W[i] = Math.max(-1.1, Math.min(1.1, S.W[i]));
+    if (S.scn === 'tribal') S.TH[i] += -1.1 * S.env * Math.sin(2 * S.TH[i]) * dt;
+    if (!ret) S.TH[i] += 0.05 * dk * dt;
+    const r0 = S.P[i];
+    if (ret) {
+      if (S.ST[i] === 0) {
+        const v = V0 * (0.35 + 0.65 * e) * S.VAR[i] * (1 + 0.9 * crisis * (S.P[i] < 0.6 ? 1 : 0.2));
+        if (inShield(i)) { S.ST[i] = 1; S.REACH[i] = S.P[i]; S.W[i] += (rand() < 0.5 ? -1 : 1) * 0.5; }
+        else { S.P[i] += v * dt; if (r0 < 0.1 && S.P[i] >= 0.1) S.rl += 1; if (S.P[i] >= S.REACH[i]) { S.ST[i] = 1; S.REACH[i] = S.P[i]; } }
+      } else {
+        const v = V0 * (0.5 + 1.2 * c) * S.VAR[i] * (0.7 + 0.5 * S.kappa) * (1 + 1.4 * crisis);
+        S.P[i] -= v * dt;
+        if (S.P[i] <= 0.035) { S.rr += 1; S.P[i] = 0.04; S.ST[i] = 0; S.TH[i] = emitAngle(); S.W[i] *= 0.15; S.REACH[i] = 0.72 + rand() * 0.28; S.VAR[i] = 0.75 + rand() * 0.5; }
+      }
+    } else {
+      let v = V0 * (0.55 + 0.3 * e) * S.VAR[i] * (1 + 0.8 * crisis * (S.P[i] < 0.7 ? 1 : 0.3)) * (1 + 0.25 * Math.abs(S.meanDev));
+      if (inShield(i)) { v *= 0.35; S.W[i] += (S.W[i] >= 0 ? 1 : -1) * 1.8 * dt; }
+      S.P[i] += v * dt;
+      if (r0 < 0.1 && S.P[i] >= 0.1) S.rl += 1;
+      if (S.P[i] > 1) S.AL[i] = Math.max(0, 1 - (S.P[i] - 1) / 0.4);
+      if (S.P[i] > 1.4) { S.re += 1; S.P[i] = 0.04; S.AL[i] = 1; S.TH[i] = emitAngle(); S.W[i] = randn() * 0.15 * Math.min(1.5, Math.abs(dev[0]) + Math.abs(dev[1])); S.VAR[i] = 0.75 + rand() * 0.5; }
+    }
+  }
+  if (S.autoYaw && !S.dragging) S.yaw += 0.03 * dt;
+}
+
+/* [GROK V2] 2.5D PROJECTION + DRAW */
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 900, H = 900, DPR = 1;
+function resize() {
+  const r = cv.getBoundingClientRect(); DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(280, Math.round(r.width)); H = Math.max(280, Math.round(r.height || r.width));
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); draw();
+}
+function proj(X, Y, Z) {
+  const cy_ = Math.cos(S.yaw), sy_ = Math.sin(S.yaw), cp = Math.cos(S.pitch), sp = Math.sin(S.pitch);
+  const xr = X * cy_ - Y * sy_, yr = X * sy_ + Y * cy_;
+  const depth = yr * sp + Z * cp, up = Z * sp - yr * cp;   // camera elevated by pitch above the plane
+  const F = 3.2, s = F / (F + depth), sc = Math.min(W, H) * 0.40;
+  return [W / 2 + xr * sc * s, H * 0.56 - up * sc * s, s];
+}
+function mix(a, b, t) { return a + (b - a) * t; }
+function ringColor(d, al) {
+  const t = Math.min(1, Math.abs(d) / 1.2);
+  return `rgba(${Math.round(mix(90, 255, t))},${Math.round(mix(209, 138, t))},${Math.round(mix(214, 122, t))},${al})`;
+}
+function line3(pts, style, width, dash) {
+  ctx.beginPath(); pts.forEach((p, i) => { const q = proj(p[0], p[1], p[2]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+  ctx.strokeStyle = style; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+}
+function circle3(r, z, style, width, dash) {
+  const pts = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * TAU; pts.push([r * Math.cos(a), r * Math.sin(a), z]); }
+  line3(pts, style, width, dash);
+}
+function arrow3(a, b, style, width) {
+  line3([a, b], style, width);
+  const p = proj(...a), q = proj(...b), ang = Math.atan2(q[1] - p[1], q[0] - p[0]), L = 10;
+  ctx.beginPath(); ctx.moveTo(q[0], q[1]);
+  ctx.lineTo(q[0] - L * Math.cos(ang - 0.4), q[1] - L * Math.sin(ang - 0.4));
+  ctx.lineTo(q[0] - L * Math.cos(ang + 0.4), q[1] - L * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fillStyle = style; ctx.fill();
+}
+function dot3(p, r, fill) { const q = proj(...p); ctx.beginPath(); ctx.arc(q[0], q[1], r * q[2], 0, TAU); ctx.fillStyle = fill; ctx.fill(); }
+function label3(p, text, color) { const q = proj(...p); ctx.fillStyle = color; ctx.font = `${Math.max(10, Math.round(Math.min(W, H) / 62))}px system-ui,sans-serif`; ctx.fillText(text, q[0] + 6, q[1] - 6); }
+function archPoint(u, R, h, w, v, t, phaseRipple, amp) {
+  const lift = Math.sin(Math.PI * t), rip = amp * Math.sin(TAU * 5 * t - phaseRipple) * lift;
+  return [t * R * u[0] + lift * w * v[0], t * R * u[1] + lift * w * v[1], t * R * u[2] + lift * h + rip];
+}
+function archPts(u, R, h, w, v, t0, t1, amp) {
+  const pts = []; const n = 48;
+  for (let i = 0; i <= n; i++) { const t = mix(t0, t1, i / n); pts.push(archPoint(u, R, h, w, v, t, S.t * 6, amp)); }
+  return pts;
+}
+function currentFoldGeom() {
+  const L = S.depth, j = S.folds % L, R = foldRadius(j, L);
+  const ret = S.accN ? S.acc.map(a => a / S.accN) : S.x.slice();
+  const dev = ret.reduce((s, r, k) => s + r - S.origin[k], 0) / 4;
+  const sl = sliceStep(S.u, dev, R, { alpha: S.alpha, kappa: S.kappa, tilt: ORIGIN_DEFAULTS.tilt });
+  return { L, j, R, sl, Rn: foldRadius((j + 1) % L, L) };
+}
+function stageInfo() { const ph = ((S.phase % TAU) + TAU) % TAU; const st = Math.min(3, Math.floor(ph / HALF_PI)); return { st, prog: (ph - st * HALF_PI) / HALF_PI }; }
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const org = activeOrigin();
+  // ground plane
+  const g = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * TAU; g.push(proj(1.08 * Math.cos(a), 1.08 * Math.sin(a), 0)); }
+  ctx.beginPath(); g.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.fillStyle = 'rgba(20,34,58,.35)'; ctx.fill();
+  // scale rings, lifted by their deviation from the origin
+  RINGS.forEach((rg, k) => {
+    const d = S.x[k] - org[k];
+    circle3(rg.r, Math.max(-0.25, Math.min(0.25, 0.10 * d)), ringColor(d, 0.85), 2);
+    label3([rg.r * Math.cos(2.3), rg.r * Math.sin(2.3), 0], rg.name, 'rgba(169,182,204,.85)');
+  });
+  if (S.scn === 'ego' && S.env > 0.2) {
+    const pts = []; for (let i = 0; i <= 20; i++) { const a = SHIELD.a - SHIELD.half + i / 20 * 2 * SHIELD.half; pts.push([0.46 * Math.cos(a), 0.46 * Math.sin(a), 0.02]); }
+    line3(pts, `rgba(255,138,122,${0.4 + 0.5 * S.env})`, 6);
+  }
+  // particles
+  const ret = returnMode();
+  for (let i = 0; i < N; i++) {
+    const r = S.P[i], a = S.TH[i] + S.W[i] + (ret ? 0.9 * S.kappa * r : 0.6 * S.kappa * r);
+    let z = 0;
+    if (ret && S.ST[i] === 1) { const tt = Math.min(1, r / Math.max(0.05, S.REACH[i])); z = 0.45 * (0.35 + 0.65 * S.kappa) * S.REACH[i] * Math.sin(Math.PI * tt); }
+    const d = S.x[binOf(r)] - org[binOf(r)];
+    const col = ret && S.ST[i] === 1 ? `rgba(183,156,255,${0.85})` : ringColor(d, 0.9 * S.AL[i]);
+    dot3([r * Math.cos(a), r * Math.sin(a), z], 2.4, col);
+  }
+  // [GROK V2] fold overlay (Living Origin mode)
+  if (S.mode === 'living') {
+    S.hist.forEach((hf, idx) => { const al = 0.12 + 0.25 * (idx + 1) / S.hist.length; line3(archPts(hf.u, hf.R, hf.h, hf.w, hf.v, 1, 0, 0), `rgba(183,156,255,${al})`, 1.5); });
+    const G = currentFoldGeom(), { st, prog } = stageInfo(), sl = G.sl, u = sl.uh, B = [G.R * u[0], G.R * u[1], 0];
+    const amp = 0.02 + 0.03 * Math.min(1, Math.abs(S.meanDev));
+    // stage 1: axis of wholeness, micro -> macro
+    line3([[-0.93 * u[0], -0.93 * u[1], -0.93 * u[2]], [0.93 * u[0], 0.93 * u[1], 0.93 * u[2]]], st === 0 ? 'rgba(245,196,81,.95)' : 'rgba(245,196,81,.35)', st === 0 ? 3 : 1.5);
+    if (st === 0) {
+      dot3([0.22 * u[0], 0.22 * u[1], 0.22 * u[2]], 4, '#5ad1d6'); dot3([0.93 * u[0], 0.93 * u[1], 0.93 * u[2]], 4, '#5ad1d6');
+      label3([0.93 * u[0], 0.93 * u[1], 0.93 * u[2]], 'macro', '#cfefff'); label3([0.22 * u[0], 0.22 * u[1], 0.22 * u[2]], 'micro', '#cfefff');
+      dot3([prog * G.R * u[0], prog * G.R * u[1], prog * G.R * u[2]], 6, '#f5c451');
+    }
+    if (st >= 1) { dot3(B, 6, '#5ad1d6'); circle3(G.R, 0, 'rgba(90,209,214,.25)', 1, [4, 6]); }
+    if (st === 1) {
+      const off = [sl.v[0] * 0.035, sl.v[1] * 0.035, 0];
+      arrow3([off[0], off[1], 0.01], [B[0] + off[0], B[1] + off[1], B[2] + 0.01], `rgba(245,196,81,${0.5 + 0.5 * Math.min(1, prog * 2)})`, 2.5);
+      if (prog > 0.25) arrow3([B[0] - off[0], B[1] - off[1], B[2] + 0.01], [-off[0], -off[1], 0.01], `rgba(90,209,214,${Math.min(1, (prog - 0.25) * 2)})`, 2.5);
+      label3(B, 'boundary looks back', '#cfefff');
+    }
+    if (st === 2) {
+      line3(archPts(u, G.R, sl.h, sl.w, sl.v, 1, 1 - prog, amp), 'rgba(183,156,255,.95)', 3);
+      if (prog > 0.5) { const A = archPoint(u, G.R, sl.h, sl.w, sl.v, 0.5, 0, 0); dot3(A, 5, '#b79cff'); label3(A, 'vaulted bridge', '#e6dcff'); }
+    }
+    if (st === 3) {
+      line3(archPts(u, G.R, sl.h, sl.w, sl.v, 1, 0, amp), 'rgba(183,156,255,.55)', 2);
+      const pt = archPoint(u, G.R, sl.h, sl.w, sl.v, 1 - prog, S.t * 6, amp); dot3(pt, 5, '#ffffff');
+      const un = sl.u; arrow3([0, 0, 0], [G.Rn * un[0], G.Rn * un[1], G.Rn * un[2]], 'rgba(183,156,255,.95)', 2.5);
+      label3([G.Rn * un[0], G.Rn * un[1], G.Rn * un[2]], 'next slicing vector', '#e6dcff');
+    }
+  }
+  // origin: seed marker, tether, and the (possibly lifted) Living Origin
+  const om = org.reduce((a, v) => a + v, 0) / 4, zo = Math.max(-0.5, Math.min(0.5, 0.35 * om));
+  circle3(0.03, 0, 'rgba(245,196,81,.7)', 1.5);
+  if (Math.abs(zo) > 0.002) line3([[0, 0, 0], [0, 0, zo]], 'rgba(245,196,81,.8)', 1.5, [3, 3]);
+  const q = proj(0, 0, zo), exp = S.mode === 'living' ? 1 - S.seedW : 0, rad = (9 + 9 * exp + 6 * S.pulse) * q[2];
+  const halo = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad * 3);
+  halo.addColorStop(0, 'rgba(245,196,81,.55)'); halo.addColorStop(1, 'rgba(245,196,81,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(q[0], q[1], rad * 3, 0, TAU); ctx.fill();
+  if (S.mode === 'living') for (let m = 0; m < Math.min(8, S.folds); m++) { ctx.beginPath(); ctx.arc(q[0], q[1], rad + 3 + m * 2.5, 0, TAU); ctx.strokeStyle = `rgba(183,156,255,${0.35 - m * 0.035})`; ctx.lineWidth = 1; ctx.stroke(); }
+  ctx.beginPath(); ctx.arc(q[0], q[1], rad, 0, TAU); ctx.fillStyle = '#f5c451'; ctx.fill();
+  ctx.fillStyle = '#ffe9b0'; ctx.font = `600 ${Math.max(11, Math.round(Math.min(W, H) / 55))}px system-ui,sans-serif`;
+  ctx.fillText(S.mode === 'living' ? 'Living Origin' : 'Fixed origin', q[0] + rad + 8, q[1] + rad + 14);
+}
+
+/* [GROK V2] UI */
+const ringList = $('ringlist');
+RINGS.forEach((r, k) => { const li = document.createElement('li'); li.innerHTML = `<span class="dot" id="rd${k}"></span><span>${r.name}</span><span class="st" id="rs${k}">steady</span>`; ringList.appendChild(li); });
+function setNarration(html) { $('narration').innerHTML = html; }
+function syncScenarioButtons() { document.querySelectorAll('[data-scn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scn === S.scn))); }
+function inject(name) {
+  if (!SCENARIOS[name]) return;
+  S.scn = name; S.scnT0 = S.t; S.env = 0; syncScenarioButtons();
+  setNarration(`<strong>${SCENARIOS[name].title}.</strong> ${SCENARIOS[name][S.mode]}`);
+}
+const MODE_LABEL = { living: 'Living Origin (v2)', toroidal: 'Toroidal, fixed origin (v1)', feedforward: 'Feedforward (linear drift)' };
+function setMode(m, quiet) {
+  if (!MODE_LABEL[m]) return;
+  const changed = m !== S.mode; S.mode = m;
+  $('m-' + (m === 'living' ? 'liv' : m === 'toroidal' ? 'tor' : 'ff')).checked = true;
+  $('badge').textContent = MODE_LABEL[m];
+  if (changed) { resetOrigin(); for (let i = 0; i < N; i++) spawn(i, true); }
+  if (m !== 'living' && S.step) setStep(false);
+  if (!quiet) setNarration(m === 'living'
+    ? '<strong>Living Origin.</strong> Flow goes out along the plane and arches back over it. After every fold the origin takes in a little of what returned, and the next slicing vector leans toward the finished arch.'
+    : m === 'toroidal' ? '<strong>Toroidal, fixed origin (v1 rule).</strong> Flow goes out and arches back through a center that never changes.'
+    : '<strong>Feedforward.</strong> Flow only goes outward and leaves the field. There is no return path, so deviation lingers and spreads.');
+  draw();
+}
+function setStep(on) {
+  if (on && S.mode !== 'living') setMode('living', true);
+  S.step = on; $('b-step').setAttribute('aria-pressed', String(on)); $('b-next').disabled = !on;
+  if (on) {
+    const m = Math.floor(S.phase / HALF_PI); S.stepShown = ((m % 4) + 4) % 4; S.stepTarget = (m + 1) * HALF_PI + 1e-6;
+    if (S.paused) togglePause();
+    setNarration(STAGE_TEXT[S.stepShown] + ' <em>(Step-through: press Next stage.)</em>');
+  } else setNarration('<strong>Continuous mode.</strong> The fold now runs one stage after another with each breath.');
+}
+function nextStage() {
+  if (!S.step) return;
+  const m = Math.floor(S.phase / HALF_PI); S.stepShown = ((m % 4) + 4) % 4; S.stepTarget = (m + 1) * HALF_PI + 1e-6;
+  setNarration(STAGE_TEXT[S.stepShown]);
+}
+function togglePause() { S.paused = !S.paused; $('b-pause').setAttribute('aria-pressed', String(S.paused)); $('b-pause').textContent = S.paused ? 'Resume' : 'Pause'; }
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => setMode(r.value)));
+document.querySelectorAll('[data-scn]').forEach(b => b.addEventListener('click', () => inject(b.dataset.scn)));
+$('b-reset').addEventListener('click', () => resetField());
+$('b-pause').addEventListener('click', togglePause);
+$('b-step').addEventListener('click', () => setStep(!S.step));
+$('b-next').addEventListener('click', nextStage);
+function bindSlider(id, out, key, fmt) {
+  const el = $(id), o = $(out);
+  const apply = () => { S[key] = parseFloat(el.value); o.textContent = fmt(S[key]); if (key === 'depth') S.hist = S.hist.slice(-S.depth); };
+  el.addEventListener('input', apply); apply();
+}
+bindSlider('s-rate', 'o-rate', 'rate', v => v.toFixed(2) + ' Hz');
+bindSlider('s-curv', 'o-curv', 'kappa', v => v.toFixed(2));
+bindSlider('s-alpha', 'o-alpha', 'alpha', v => v.toFixed(2));
+bindSlider('s-beta', 'o-beta', 'beta', v => v.toFixed(2));
+bindSlider('s-depth', 'o-depth', 'depth', v => String(Math.round(v)));
+cv.addEventListener('pointerdown', ev => { S.dragging = true; S.dragX = ev.clientX; S.autoYaw = false; cv.setPointerCapture(ev.pointerId); });
+cv.addEventListener('pointermove', ev => { if (S.dragging) { S.yaw += (ev.clientX - S.dragX) * 0.01; S.dragX = ev.clientX; draw(); } });
+cv.addEventListener('pointerup', () => { S.dragging = false; });
+
+function readout() {
+  const e = 0.5 * (1 + S.b), { st } = stageInfo(), shown = S.step ? S.stepShown : st;
+  $('r-breath').textContent = (S.b >= S.prevB ? 'Expanding' : 'Contracting') + ' · ' + Math.round(e * 100) + '%';
+  $('r-stage').textContent = `${shown + 1} · ${STAGES[shown]}`;
+  $('stagebadge').textContent = `Stage ${shown + 1} of 4 · ${STAGES[shown]}`;
+  document.querySelectorAll('#stagelist li').forEach(li => li.classList.toggle('on', +li.dataset.st === shown));
+  $('r-fold').textContent = `${S.folds - S.fold0} (fold ${(S.folds % S.depth) + 1} of ${S.depth})`;
+  const ratio = S.rl > 0.5 ? Math.min(1, S.rr / S.rl) : 0;
+  S.ratio = returnMode() ? ratio : 0;
+  $('r-return').textContent = returnMode() ? (S.rl > 0.5 ? Math.round(ratio * 100) + '%' : '…') : '0%';
+  S.coh = 1 / (1 + Math.pow(1.98 * S.meanDev, 2));
+  $('r-coh').textContent = S.coh.toFixed(2); $('bar-coh').style.width = Math.round(S.coh * 100) + '%';
+  const org = activeOrigin(), om = org.reduce((a, v) => a + Math.abs(v), 0) / 4;
+  $('r-orig').textContent = S.mode === 'living' ? om.toFixed(3) : '0 (fixed)';
+  $('r-seed').textContent = S.mode === 'living' ? (S.seedW * 100).toFixed(1) + '%' : '100% (fixed)';
+  $('r-u').textContent = Math.hypot(S.u[0], S.u[1], S.u[2]).toFixed(4);
+  $('r-edge').textContent = (S.re / 6).toFixed(1) + ' /s';
+  $('r-scn').textContent = S.scn ? SCENARIOS[S.scn].title : 'None';
+  $('inv').textContent = `Invariant: seed share ${(S.seedW * 100).toFixed(1)}% ≥ β = ${(S.beta * 100).toFixed(0)}% ${S.seedW >= S.beta - 1e-12 ? '✓' : '✗'} · origin inside the reachable range (max |o| = ${Math.max(...org.map(Math.abs)).toFixed(3)} ≤ 3) ✓ · |u| = 1.`;
+  for (let k = 0; k < 4; k++) {
+    const d = Math.abs(S.x[k] - org[k]);
+    $('rs' + k).textContent = d < 0.25 ? 'steady' : d < 0.8 ? 'stirred' : 'scattered';
+    $('rd' + k).style.borderColor = ringColor(d, 1);
+  }
+}
+
+/* [GROK V2] BLUEPRINT (JS text is generated from the live functions above) */
+const USAGE_JS = `// Usage: 12 s at 0.5 Hz (6 folds), Interpersonal perturbation for the first 4 s, Living Origin mode.
+let x = [0, 0, 0, 0], origin = [0, 0, 0, 0], seedW = 1, u = [1, 0, 0], phase = 0, folds = 0, acc = [0, 0, 0, 0], n = 0;
+const P = [0.1, 1.5, 0.5, 0.15], Z = [0, 0, 0, 0], A = Object.assign({}, ORIGIN_DEFAULTS), f = 0.5, depth = 3;
+const O = Object.assign({}, RING_DEFAULTS, { mode: 'living' });
+for (let step = 0; step < 720; step++) {
+  phase += 2 * Math.PI * f * O.dt;
+  const b = Math.sin(phase);
+  x = ringStep(x, step < 240 ? P : Z, b, O, origin);
+  if (b < 0) { acc = acc.map((a, k) => a + x[k]); n++; }
+  if (Math.floor(phase / (2 * Math.PI)) > folds) {
+    const ret = n ? acc.map(a => a / n) : x.slice();
+    const dev = ret.reduce((s, r, k) => s + r - origin[k], 0) / 4;
+    const sl = sliceStep(u, dev, foldRadius(folds % depth, depth), { alpha: A.alpha, kappa: O.kappa, tilt: A.tilt });
+    const fu = foldUpdate(origin, seedW, ret, A);
+    origin = fu.origin; seedW = fu.seedW; u = sl.u; folds++; acc = [0, 0, 0, 0]; n = 0;
+  }
+}
+console.log(JSON.stringify({ x, origin, seedW, u }));`;
+const PY = `# Living Origin layer (v2-grok). MIT License. Comments: CC-BY-4.0.
+# Provenance / Contributor: Grok (Grokbot), 28 Nov 2026. Mirrors the page's JavaScript in float64.
+import math, json
+import torch
+
+DT, LAMBDA0, GAIN, SPREAD, LEAK, KAPPA = 1 / 60, 0.6, 3.0, 0.5, 0.05, 0.6
+ALPHA, BETA, TILT = 0.15, 0.25, 0.35
+SEED = torch.zeros(4, dtype=torch.float64)
+
+def ring_step(x, p, b, origin, mode="living", kappa=KAPPA, settle=0.0):
+    e, c = 0.5 * (1 + b), 0.5 * (1 - b)
+    if mode == "feedforward":
+        damp = LEAK + 0.1 * settle
+    else:
+        damp = LAMBDA0 + GAIN * (0.35 + 0.65 * kappa) * c + 2.0 * settle
+    dev = x - origin
+    inflow = torch.cat([torch.zeros(1, dtype=x.dtype), dev[:-1]])     # ring k-1 feeds ring k
+    return (x + DT * (p + SPREAD * e * inflow - damp * dev)).clamp(-3.0, 3.0)
+
+def fold_update(origin, seed_w, ret_mean, alpha=ALPHA, beta=BETA, seed=SEED):
+    origin = (1 - alpha) * origin + alpha * ((1 - beta) * ret_mean + beta * seed)
+    return origin, (1 - alpha) * seed_w + alpha * beta              # seed share never falls below beta
+
+def fold_radius(j, depth):
+    return 0.40 + 0.55 * (j + 1) / depth
+
+def slice_step(u, ret_dev, R, alpha=ALPHA, kappa=KAPPA, tilt=TILT):
+    nh = float(torch.linalg.norm(u[:2])) or 1.0
+    uh = torch.tensor([float(u[0]) / nh, float(u[1]) / nh, 0.0], dtype=torch.float64)
+    v = torch.tensor([-float(uh[1]), float(uh[0]), 0.0], dtype=torch.float64)
+    h = 0.5 * R * (0.5 + 0.5 * kappa)
+    w = 0.5 * R * tilt * (0.3 + math.tanh(2 * ret_dev))
+    apex = 0.5 * R * uh + w * v + torch.tensor([0.0, 0.0, h], dtype=torch.float64)
+    m = (1 - alpha) * u + alpha * apex / torch.linalg.norm(apex)
+    return m / torch.linalg.norm(m)
+
+x = torch.zeros(4, dtype=torch.float64); origin = SEED.clone(); seed_w = 1.0
+u = torch.tensor([1.0, 0.0, 0.0], dtype=torch.float64)
+phase, folds, acc, n = 0.0, 0, torch.zeros(4, dtype=torch.float64), 0
+P = torch.tensor([0.1, 1.5, 0.5, 0.15], dtype=torch.float64); Z = torch.zeros(4, dtype=torch.float64)
+f, depth = 0.5, 3
+for step in range(720):
+    phase += 2 * math.pi * f * DT
+    b = math.sin(phase)
+    x = ring_step(x, P if step < 240 else Z, b, origin)
+    if b < 0:
+        acc, n = acc + x, n + 1
+    if math.floor(phase / (2 * math.pi)) > folds:
+        ret = acc / n if n else x.clone()
+        dev = float((ret - origin).sum() / 4)
+        u_next = slice_step(u, dev, fold_radius(folds % depth, depth))
+        origin, seed_w = fold_update(origin, seed_w, ret)
+        u, folds, acc, n = u_next, folds + 1, torch.zeros(4, dtype=torch.float64), 0
+print(json.dumps({"x": x.tolist(), "origin": origin.tolist(), "seedW": seed_w, "u": u.tolist()}))
+`;
+function writeBlueprint() {
+  $('bp-py').textContent = PY;
+  $('bp-js').textContent = `// Living Origin update rule (v2-grok). MIT License. Comments: CC-BY-4.0.
+// Provenance / Contributor: Grok (Grokbot), 28 Nov 2026. These are the exact functions this page runs.
+const RING_DEFAULTS = ${JSON.stringify(RING_DEFAULTS)};
+const ORIGIN_DEFAULTS = ${JSON.stringify(ORIGIN_DEFAULTS)};
+
+${ringStep.toString()}
+
+${foldUpdate.toString()}
+
+${foldRadius.toString()}
+
+${sliceStep.toString()}
+
+${USAGE_JS}`;
+}
+
+/* [GROK V2] LOOP + TEST HOOK */
+let last = performance.now(), lastReadout = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!S.paused) { update(dt); draw(); }
+  if (now - lastReadout > 200) { lastReadout = now; readout(); }
+  requestAnimationFrame(frame);
+}
+function advance(seconds) { const n = Math.round(seconds * 60); for (let i = 0; i < n; i++) update(1 / 60); draw(); readout(); }
+window.__living = {
+  advance, inject, setMode, setStep, nextStage, reset: () => resetField(),
+  set: (k, v) => { const map = { rate: 's-rate', kappa: 's-curv', alpha: 's-alpha', beta: 's-beta', depth: 's-depth' }; const el = $(map[k]); el.value = v; el.dispatchEvent(new Event('input')); },
+  state: () => ({ mode: S.mode, t: S.t, phase: S.phase, folds: S.folds, x: S.x.slice(), origin: S.origin.slice(), seedW: S.seedW, u: S.u.slice(),
+    hist: S.hist.length, scn: S.scn, env: S.env, ratio: S.ratio, coh: S.coh, edge: S.re / 6, step: S.step, stepShown: S.stepShown,
+    stage: stageInfo().st, depth: S.depth, alpha: S.alpha, beta: S.beta, kappa: S.kappa, rate: S.rate, meanDev: S.meanDev })
+};
+window.addEventListener('resize', resize);
+if ('ResizeObserver' in window) new ResizeObserver(resize).observe(cv);
+writeBlueprint();
+for (let i = 0; i < N; i++) spawn(i, true);
+resize(); setMode('living', true); readout();
+setNarration('<strong>Ready.</strong> Flow goes out along the plane and arches back over it to a Living Origin. Try Step-through mode to see the four stages of one fold, or switch modes to compare with v1 and feedforward.');
+if (reducedMotion) { togglePause(); advance(6); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

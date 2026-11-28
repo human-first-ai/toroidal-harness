@@ -1,0 +1,30 @@
+[
+ {
+  "kappa": 0.35,
+  "W_scale": 1.0,
+  "steps": 200,
+  "converged": "20/200",
+  "period2_cycles": "9/200"
+ },
+ {
+  "kappa": 0.35,
+  "W_scale": 0.5,
+  "steps": 200,
+  "converged": "49/200",
+  "period2_cycles": "21/200"
+ },
+ {
+  "kappa": 0.35,
+  "W_scale": 0.25,
+  "steps": 200,
+  "converged": "115/200",
+  "period2_cycles": "19/200"
+ },
+ {
+  "kappa": 0.6,
+  "W_scale": 1.0,
+  "steps": 200,
+  "converged": "138/200",
+  "period2_cycles": "28/200"
+ }
+]

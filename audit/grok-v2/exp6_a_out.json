@@ -1,0 +1,134 @@
+{
+ "A_scaling": [
+  {
+   "L": 4,
+   "v_next_shape": [
+    1,
+    1,
+    32
+   ],
+   "z_shape": [
+    1,
+    4,
+    32
+   ],
+   "contact_map_entries": 16,
+   "contact_map_MB_fp32": 0.0,
+   "forward_ms": 10.8
+  },
+  {
+   "L": 16,
+   "v_next_shape": [
+    1,
+    1,
+    32
+   ],
+   "z_shape": [
+    1,
+    16,
+    32
+   ],
+   "contact_map_entries": 256,
+   "contact_map_MB_fp32": 0.001,
+   "forward_ms": 1.1
+  },
+  {
+   "L": 64,
+   "v_next_shape": [
+    1,
+    1,
+    32
+   ],
+   "z_shape": [
+    1,
+    64,
+    32
+   ],
+   "contact_map_entries": 4096,
+   "contact_map_MB_fp32": 0.016,
+   "forward_ms": 1.3
+  },
+  {
+   "L": 256,
+   "v_next_shape": [
+    1,
+    1,
+    32
+   ],
+   "z_shape": [
+    1,
+    256,
+    32
+   ],
+   "contact_map_entries": 65536,
+   "contact_map_MB_fp32": 0.262,
+   "forward_ms": 81.9
+  },
+  {
+   "L": 1024,
+   "v_next_shape": [
+    1,
+    1,
+    32
+   ],
+   "z_shape": [
+    1,
+    1024,
+    32
+   ],
+   "contact_map_entries": 1048576,
+   "contact_map_MB_fp32": 4.194,
+   "forward_ms": 75.8
+  },
+  {
+   "L": 2048,
+   "v_next_shape": [
+    1,
+    1,
+    32
+   ],
+   "z_shape": [
+    1,
+    2048,
+    32
+   ],
+   "contact_map_entries": 4194304,
+   "contact_map_MB_fp32": 16.777,
+   "forward_ms": 295.5
+  }
+ ],
+ "A_trace_matches_forward_max_abs_diff": 0.0,
+ "B_pruning_at_init": {
+  "fraction_of_contact_entries_surviving(10 seeds, unit-norm tokens)": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "mean_contact_value": 0.333,
+  "tau_prune": 0.25,
+  "sigmoid(0)": 0.5
+ },
+ "B_pruning_vs_token_scale": [
+  {
+   "token_scale": 1.0,
+   "surviving": 1.0
+  },
+  {
+   "token_scale": 3.0,
+   "surviving": 1.0
+  },
+  {
+   "token_scale": 10.0,
+   "surviving": 0.892
+  }
+ ],
+ "C_convergence_energy": {
+  "last_step_move_over_first_step_move(median)": 0.053,
+  "runs_where_report_energy_INCREASED_at_some_step": "0/80",
+  "mean_energy_change_first_to_last": 138.074
+ },
+ "D_roll_wrap": {
+  "change_at_last_token_when_only_FIRST_token_changed": 0.1957,
+  "note": "nonzero partly via contact map and partly via periodic roll; see exp6_b for the isolating test"
+ }
+}
