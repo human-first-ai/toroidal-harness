@@ -14,6 +14,7 @@ ALLOWED = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js",
            "/core.mjs": "core.mjs", "/vault.mjs": "vault.mjs", "/share.mjs": "share.mjs", "/keepsake.mjs": "keepsake.mjs", "/i18n.mjs": "i18n.mjs", "/style.css": "style.css",
            "/i18n/en.json": "i18n/en.json", "/i18n/es.json": "i18n/es.json",
            "/sw.js": "sw.js", "/manifest.webmanifest": "manifest.webmanifest",
+           "/manifest.es.webmanifest": "manifest.es.webmanifest",
            "/icons/icon-192.png": "icons/icon-192.png", "/icons/icon-512.png": "icons/icon-512.png",
            "/icons/icon-maskable-512.png": "icons/icon-maskable-512.png"}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",

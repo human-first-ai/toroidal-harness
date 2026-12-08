@@ -63,7 +63,7 @@ def cmd_list(args, store):
     if not data["plans"]:
         print("no plans yet")
     for p in data["plans"]:
-        when = ", ".join(invite.human_time(o, args.lang) for o in p["options"])
+        when = ", ".join(invite.human_time(o, args.lang, clock=args.clock) for o in p["options"])
         mark = " (reflected)" if p["id"] in reflected else ""
         who = " " + invite.fmt(invite.strings(args.lang)["plans.with"], names=invite.join_names(p["people"], args.lang)) \
             if p.get("people") else ""
@@ -72,11 +72,15 @@ def cmd_list(args, store):
 
 def cmd_invite(args, store):
     plan = store.get_plan(args.plan_id)
-    text = invite.invite_text(plan, args.lang)
+    text = invite.invite_text(plan, args.lang, clock=args.clock)
     print(text)
     if args.ics:
+        if not 0 <= args.option < len(plan["options"]):
+            raise RecordError(f"--option must be 0 to {len(plan['options']) - 1}")
         out = pathlib.Path(args.ics)
-        out.write_text(invite.ics(plan, args.option, description=text))
+        # Beta 0.5: the calendar file describes only its own time option.
+        one = invite.invite_text(dict(plan, options=[plan["options"][args.option]]), args.lang, clock=args.clock)
+        out.write_text(invite.ics(plan, args.option, description=one))
         print(f"\ncalendar file written: {out}")
     if args.sms:
         prompt = "Phone number(s) for this one message, up to 6, comma-separated (not saved): "
@@ -113,7 +117,8 @@ def _new_passphrase(env_name, prompt):
 
 def cmd_backup(args, store):
     """Write an encrypted backup file (s2r-envelope-1). Its passphrase is separate from the store's."""
-    out = pathlib.Path(args.out) if args.out else pathlib.Path(share.backup_file_name(_today()))
+    word = invite.strings(args.lang)["file.backup_word"]
+    out = pathlib.Path(args.out) if args.out else pathlib.Path(share.backup_file_name(_today(), word))
     pw = _new_passphrase("S2R_BACKUP_PASSPHRASE", "Passphrase for this backup (at least 8 characters): ")
     env = share.export_backup(store.load(), pw)
     out.write_text(json.dumps(env))
@@ -129,10 +134,17 @@ def cmd_restore(args, store):
     try:
         incoming = share.open_backup(env, pw)
     except vault.VaultError as e:
+        # "wrong passphrase", "damaged data", or (older backups) "wrong passphrase or damaged data"
         raise RecordError(str(e))
     local = store.load()
     pv = share.backup_preview(local, incoming)
-    print("backup holds: " + ", ".join(f"{pv[c]['total']} {c} ({pv[c]['fresh']} new here)" for c in share.COLLECTIONS))
+    # Beta 0.5: which kinds of records it holds and whether any are new here; no numbers.
+    kinds = [c for c in share.COLLECTIONS if pv[c]["total"]]
+    if not kinds:
+        print("backup holds: nothing (it is empty)")
+    else:
+        fresh = any(pv[c]["fresh"] for c in kinds)
+        print("backup holds: " + ", ".join(kinds) + ("; some of it is not here yet" if fresh else "; all of it is already here"))
     if not args.yes:
         print(f"nothing changed; add --yes to {'replace everything' if args.replace else 'merge by id'}")
         return
@@ -142,23 +154,44 @@ def cmd_restore(args, store):
     else:
         merged, added = share.merge_by_id(local, incoming)
         store.save(merged)
-        print(f"merged: {added} new records added; everything already here was kept")
+        print("merged: what was new was added; everything already here was kept" if added
+              else "merged: nothing new to add; everything in the backup was already here")
 
 
 def cmd_share(args, store):
     plan = store.get_plan(args.plan_id)
     tz = invite.safe_zone(plan.get("tz"))
-    print(f"{args.base or ''}#{share.plan_to_fragment(plan, tz, include_names=args.names)}")
+    frag = share.plan_to_fragment(plan, tz, include_names=args.names)
+    if args.lock:
+        pw = _new_passphrase("S2R_SHARE_PASSPHRASE", "Passphrase for this link (at least 8 characters): ")
+        errs = vault.passphrase_errors(pw)
+        if errs:
+            raise RecordError("passphrase: " + "; ".join(errs))
+        frag = share.lock_fragment(frag, pw)
+    print(f"{args.base or ''}#{frag}")
     if not args.base:
         print("(add the web app's address in front of the # part, or pass --base)")
     print("names included" if args.names and plan.get("people") else "no names in this link")
+    print("locked: only someone with the passphrase can read it; give the passphrase some other way" if args.lock
+          else "anyone who has this link can read what is in it")
 
 
 def cmd_open_link(args, store):
-    shared = share.fragment_to_plan(args.link)
+    link = str(args.link).split("#", 1)[-1]
+    if link.startswith(share.LOCKED_PREFIX):
+        pw = os.environ.get("S2R_SHARE_PASSPHRASE") or getpass.getpass("Passphrase for this link: ")
+        try:
+            link = share.unlock_fragment(link, pw)
+        except vault.VaultError as e:
+            raise RecordError(str(e))
+    shared = share.fragment_to_plan(link)
     print(f"shared plan (not saved): {shared['title']}")
     tmp = dict(shared, id="000000000000", status="planned", created=_today())
-    print(invite.invite_text(tmp, args.lang, tz=shared["tz"]))
+    print(invite.invite_text(tmp, args.lang, tz=shared["tz"], clock=args.clock))
+    # Beta 0.5: the same link saved twice is noticed by its content (no id travels in the link).
+    if any(invite.plan_key(p) == invite.plan_key(shared) for p in store.load()["plans"]):
+        print("this plan is already in your plans; nothing new was saved")
+        return
     if not args.save:
         print("nothing saved; add --save to keep it")
         return
@@ -262,6 +295,8 @@ def build_parser():
     p.add_argument("--lang", choices=list(invite.LANGUAGES), default=os.environ.get("S2R_LANG", "en")
                    if os.environ.get("S2R_LANG") in invite.LANGUAGES else "en",
                    help="language for invite text and times (default: $S2R_LANG or en; CLI messages stay in English)")
+    p.add_argument("--clock", choices=["12h", "24h"],
+                   help="12- or 24-hour times (default: what the language usually uses)")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="validate the node manifest and the local store").set_defaults(fn=cmd_check)
@@ -301,6 +336,8 @@ def build_parser():
     sp = sub.add_parser("share", help="print a share-a-plan link (no names unless --names)")
     sp.add_argument("plan_id")
     sp.add_argument("--names", action="store_true")
+    sp.add_argument("--lock", action="store_true",
+                    help="encrypt the link with a passphrase ($S2R_SHARE_PASSPHRASE or asked); give it some other way")
     sp.add_argument("--base", help="the web app's address, put in front of the #fragment")
     sp.set_defaults(fn=cmd_share)
     sp = sub.add_parser("open-link", help="preview a share-a-plan link; --save keeps it")

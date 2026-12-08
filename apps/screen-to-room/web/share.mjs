@@ -5,8 +5,13 @@
 //    is saved until they confirm. The plan's time zone travels with it.
 // 2. Backup file: an s2r-envelope-1 (the same encryption as the passphrase lock) around the store
 //    { version, plans, reflections, keepsakes }. Import previews, then merges by id or replaces.
+// 3. Beta 0.5: an optional locked share link ("s1."): the same plan, encrypted with a passphrase the
+//    sender gives the other person some other way (PBKDF2-HMAC-SHA256 600,000 rounds, AES-256-GCM,
+//    the same building blocks as the lock and the backup). A plain "p1." link can be read by anyone
+//    who sees it; a locked one only by someone who also has the passphrase.
 // Mirrors s2r/share.py; tests check both sides produce and accept the same bytes.
 import { planErrors, reflectionErrors, ZONE } from "./core.mjs";
+import { deriveKey, DEFAULT_ITERATIONS, VaultError } from "./vault.mjs";
 import { keepsakeErrors } from "./keepsake.mjs";
 
 const te = new TextEncoder();
@@ -55,6 +60,34 @@ export function fragmentToPlan(fragment) {
   return shared;
 }
 
+// ---- locked share link (beta 0.5) ----------------------------------------------------------
+export const LOCKED_PREFIX = "s1.";
+export const MAX_LOCKED = 11000;
+const SHARE_AAD = te.encode("screen-to-room share v1");
+// The plan's "p1." payload, encrypted: "s1." + base64url(salt 16 | iv 12 | ciphertext).
+export async function lockFragment(fragment, passphrase, { salt, iv } = {}) {
+  if (!String(fragment).startsWith(PLAN_PREFIX)) throw new Error("not a plan link");
+  salt = salt || crypto.getRandomValues(new Uint8Array(16));
+  iv = iv || crypto.getRandomValues(new Uint8Array(12));
+  const { key } = await deriveKey(passphrase, salt, DEFAULT_ITERATIONS);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: SHARE_AAD }, key, b64urlDecode(fragment.slice(PLAN_PREFIX.length))));
+  const out = new Uint8Array(28 + ct.length); out.set(salt); out.set(iv, 16); out.set(ct, 28);
+  return LOCKED_PREFIX + b64urlEncode(out);
+}
+// "s1." link + passphrase -> the plain "p1." fragment (then read with fragmentToPlan). Throws a
+// VaultError("wrong passphrase or damaged link") when it does not open.
+export async function unlockFragment(fragment, passphrase) {
+  const frag = String(fragment || "").replace(/^#/, "");
+  if (!frag.startsWith(LOCKED_PREFIX) || frag.length > MAX_LOCKED) throw new Error("not a locked link");
+  const raw = b64urlDecode(frag.slice(LOCKED_PREFIX.length));
+  if (raw.length < 28 + 16) throw new Error("not a locked link");
+  const { key } = await deriveKey(passphrase, raw.slice(0, 16), DEFAULT_ITERATIONS);
+  let pt;
+  try { pt = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(16, 28), additionalData: SHARE_AAD }, key, raw.slice(28))); }
+  catch { throw new VaultError("wrong passphrase or damaged link"); }
+  return PLAN_PREFIX + b64urlEncode(pt);
+}
+
 // ---- backup file ----------------------------------------------------------------------------
 export const COLLECTIONS = ["plans", "reflections", "keepsakes"];
 const CHECKS = { plans: planErrors, reflections: reflectionErrors, keepsakes: keepsakeErrors };
@@ -62,8 +95,9 @@ const CHECKS = { plans: planErrors, reflections: reflectionErrors, keepsakes: ke
 export function backupData(state) {
   return { version: 1, plans: state.plans, reflections: state.reflections, keepsakes: state.keepsakes || [] };
 }
-// Neutral on purpose: the name says nothing about what is inside.
-export const backupFileName = (isoDate) => `backup-${isoDate}.json`;
+// Neutral on purpose: the name says nothing about what is inside. Beta 0.5: the word comes from the
+// strings file ("backup-…" in English, "copia-…" in Spanish).
+export const backupFileName = (isoDate, word = "backup") => `${word}-${isoDate}.json`;
 
 // Decrypted backup -> a clean store, or an error if it is not one. Invalid records are an error, not skipped.
 export function checkBackup(data) {

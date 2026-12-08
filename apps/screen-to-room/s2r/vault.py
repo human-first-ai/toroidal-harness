@@ -19,6 +19,8 @@ MAX_ITERATIONS = 10_000_000
 MIN_PASSPHRASE = 8
 AAD = b"screen-to-room store v1"
 KEYS = {"cipher", "ciphertext", "format", "iterations", "iv", "kdf", "salt"}
+# Beta 0.5: optional key check (separate IV, empty AES-GCM message) tells a wrong passphrase from damage.
+CHECK_AAD = b"screen-to-room key check v1"
 
 
 class VaultError(ValueError):
@@ -71,25 +73,33 @@ def seal(obj, key):
     iv = os.urandom(12)
     pt = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     ct = _aesgcm()(key.key).encrypt(iv, pt, AAD)
+    civ = os.urandom(12)
+    check = civ + _aesgcm()(key.key).encrypt(civ, b"", CHECK_AAD)
     b = lambda v: base64.b64encode(v).decode("ascii")  # noqa: E731
     return {"format": FORMAT, "kdf": KDF, "iterations": key.iterations, "salt": b(key.salt),
-            "cipher": CIPHER, "iv": b(iv), "ciphertext": b(ct)}
+            "cipher": CIPHER, "iv": b(iv), "ciphertext": b(ct), "check": b(check)}
 
 
 def open_envelope(env, passphrase):
     """Return (data, key). Raises VaultError on a wrong passphrase, tampering or an unknown format."""
-    if not is_envelope(env) or set(env) != KEYS or env["kdf"] != KDF or env["cipher"] != CIPHER:
+    if not is_envelope(env) or set(env) not in (KEYS, KEYS | {"check"}) or env["kdf"] != KDF or env["cipher"] != CIPHER:
         raise VaultError("unrecognised encrypted store")
     try:
         salt, iv, ct = (base64.b64decode(env[k], validate=True) for k in ("salt", "iv", "ciphertext"))
+        check = base64.b64decode(env["check"], validate=True) if "check" in env else None
     except (ValueError, TypeError) as e:
         raise VaultError("unrecognised encrypted store") from e
-    if len(iv) != 12 or len(ct) < 16:
+    if len(iv) != 12 or len(ct) < 16 or (check is not None and len(check) != 28):
         raise VaultError("unrecognised encrypted store")
     key = derive_key(passphrase, salt, env["iterations"])
     from cryptography.exceptions import InvalidTag
+    if check is not None:
+        try:
+            _aesgcm()(key.key).decrypt(check[:12], check[12:], CHECK_AAD)
+        except InvalidTag as e:
+            raise VaultError("wrong passphrase") from e
     try:
         pt = _aesgcm()(key.key).decrypt(iv, ct, AAD)
     except InvalidTag as e:
-        raise VaultError("wrong passphrase or damaged data") from e
+        raise VaultError("damaged data" if check is not None else "wrong passphrase or damaged data") from e
     return json.loads(pt.decode("utf-8")), key

@@ -4,7 +4,10 @@
 // - The device rules file (node.manifest.json) is network-first, falling back to the cache.
 // - Only same-origin GET requests are handled. Nothing is sent anywhere; plans stay in localStorage.
 // Bump VERSION whenever any file in SHELL changes, so installed copies update.
-const VERSION = "s2r-shell-0.4.0-2";
+// Beta 0.5: the files are fetched with cache: "reload" at install, so a new version never caches
+// stale copies from the browser's HTTP cache (that is how a 0.3 page could survive a reload). The
+// page shows a calm "new version, reload" notice when this worker takes over (see app.js).
+const VERSION = "s2r-shell-0.5.0-1";
 const SHELL = [
   "./",
   "index.html",
@@ -18,6 +21,7 @@ const SHELL = [
   "i18n/es.json",
   "style.css",
   "manifest.webmanifest",
+  "manifest.es.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/icon-maskable-512.png",
@@ -25,7 +29,7 @@ const SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

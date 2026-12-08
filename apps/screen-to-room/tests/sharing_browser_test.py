@@ -126,7 +126,7 @@ with sync_playwright() as p:
     happened(pa, "Lake walk")
     st = store(pa)
     k = st["keepsakes"][0]
-    ok("keepsake_made_from_the_plan", k["title"] == "Lake walk" and k["kind"] == "in_person" and k["threads"] == 3
+    ok("keepsake_made_from_the_plan", k["title"] == "Lake walk" and k["kind"] == "in_person" and "threads" not in k
        and k["plan_id"] == st["plans"][0]["id"] and "note" not in k and "sigs" not in k, k)
     loom_btn = pa.locator("#loom button.thread")
     label = loom_btn.get_attribute("aria-label")
@@ -200,7 +200,7 @@ with sync_playwright() as p:
     pa.fill("#restore-form input[name=pass]", BACKUP_PASS)
     pa.click("#restore-form button[type=submit]")
     pa.wait_for_selector("#restore-preview:not([hidden])", timeout=30000)
-    ok("restore_previews_before_changing_anything", pa.inner_text("#restore-summary") == fmt(EN["backup.preview"], plans=1, reflections=0, keepsakes=0, fresh=1)
+    ok("restore_previews_before_changing_anything", pa.inner_text("#restore-summary") == fmt(EN["backup.preview_new"], kinds=EN["backup.kind_plans"])  # beta 0.5: no counts
        and len(store(pa)["plans"]) == 1 and active(pa) == "restore-summary", pa.inner_text("#restore-summary"))
     axe(pa, "en_desktop_restore_preview")
     pa.click("#restore-merge")
@@ -211,7 +211,7 @@ with sync_playwright() as p:
     pa.fill("#restore-form input[name=pass]", BACKUP_PASS)
     pa.click("#restore-form button[type=submit]")
     pa.wait_for_selector("#restore-preview:not([hidden])", timeout=30000)
-    ok("restore_preview_knows_what_is_already_here", "Not on this device yet: 0." in pa.inner_text("#restore-summary"))
+    ok("restore_preview_knows_what_is_already_here", pa.inner_text("#restore-summary") == fmt(EN["backup.preview_same"], kinds=EN["backup.kind_plans"]))
     pa.click("#restore-replace")
     st = store(pa)
     ok("restore_replace_asks_then_replaces", dialogs[-1] == EN["backup.replace_confirm"] and [x["title"] for x in st["plans"]] == ["Made in Python"]
@@ -248,7 +248,7 @@ with sync_playwright() as p:
     ok("recipient_sees_a_preview_in_their_language", pb.inner_text("#link-intro") == ES["link.plan_intro"] and "Lake walk" in body
        and "Zona horaria" in body and "Chicago (UTC-6)" in body and pb.evaluate("document.documentElement.lang") == "es", body)
     ok("recipient_sees_their_own_clock", ES["link.your_time"] in body and "Madrid (UTC+1)" in body and "mié 2 dic 2026, 1:30" in body, body)
-    ok("link_leaves_the_address_bar", "#" not in pb.url, pb.url)
+    ok("link_waits_in_the_address_bar_until_a_choice", "#p1." in pb.url, pb.url)  # beta 0.5: a reload shows it again
     ok("nothing_saved_before_confirming", pb.evaluate("localStorage.getItem('s2r.v1')") is None and active(pb) == "h-link")
     axe(pb, "es_phone_shared_plan_preview")
     pb.screenshot(path=str(SHOT / "s2r_sharing_es_shared_plan_preview.png"), full_page=True)
@@ -276,7 +276,8 @@ with sync_playwright() as p:
     ask_k, ask_sig = keepsake.fragment_to_ask(frag(ask))
     ok("cosign_link_never_carries_the_note", NOTE not in base64.urlsafe_b64decode(frag(ask)[3:] + "==").decode() and "note" not in ask_k)
     ok("cosign_waiting_state", pa.inner_text("#keepsake-sigs") == EN["keepsake.waiting"] and keepsake.verify(ask_k, ask_sig))
-    a_dev = store(pa)["device"]["pub"]
+    a_dev = store(pa)["keys"][ask_k["id"]]["pub"]  # beta 0.5: a key for this keepsake only
+    ok("no_shared_device_key_made", "device" not in store(pa))
     # A tampered request (title changed, same signature) is refused.
     o = json.loads(base64.urlsafe_b64decode(frag(ask)[3:] + "=" * (-len(frag(ask)[3:]) % 4)))
     o["t"] = "Someone else's walk"
@@ -325,7 +326,7 @@ with sync_playwright() as p:
     pa.click("#unlock-form button[type=submit]")
     pa.wait_for_selector("#link-panel:not([hidden])", timeout=30000)
     ok("link_preview_after_unlock", "Ana and Ben" in pa.inner_text("#link-body"))
-    pa.click("#link-dismiss")
+    pa.click("#link-close")  # beta 0.5: A's own plan is recognised as already saved, so only Close is offered
 
     # ---- 7. erase wipes keepsakes and the device key ------------------------------------------------------
     pa.click("#wipe")

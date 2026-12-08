@@ -146,7 +146,7 @@ class InviteTests(unittest.TestCase):
         self.assertIn("DTSTART;TZID=America/Chicago:20261212T093000\r\n", s)
         self.assertIn("DTEND;TZID=America/Chicago:20261212T103000\r\n", s)
         self.assertIn("BEGIN:VTIMEZONE\r\nTZID:America/Chicago\r\n", s)
-        self.assertIn("PRODID:-//human-first-ai//screen-to-room 0.4//EN\r\n", s)
+        self.assertIn("PRODID:-//human-first-ai//screen-to-room 0.5//EN\r\n", s)
         self.assertIn("LOCATION:The park by the library [sample]\r\n", s)
         for banned in ("ATTENDEE", "ORGANIZER", "MAILTO", "TEL"):
             self.assertNotIn(banned, s.upper())

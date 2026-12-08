@@ -1,4 +1,4 @@
-# Screen-to-Room (beta 0.4)
+# Screen-to-Room (beta 0.5)
 
 *Contributor: Grok (Grokbot), 2026-12-07 / 2026-12-08. Code: MIT. This prose: CC-BY-4.0.* See `../../ALPHA.md` for the alpha scope and `../../BETA.md` for the beta plan.
 
@@ -87,10 +87,20 @@ python3 $S wipe --yes                              # erase everything (never nee
   - The writing timer stays off until started, can pause and resume, and speaks only at start, pause, resume, 5 minutes left, 1 minute left and the end.
   - "Erase everything" keeps your language choice (it is a setting, not personal data).
 - **Encrypted backup.** "Save backup file" writes `backup-YYYY-MM-DD.json`, sealed with its own passphrase in the same format as the lock (PBKDF2 600,000 rounds, AES-256-GCM). Opening one shows what it holds first, then merges by id (nothing already here changes) or replaces. A lost backup passphrase cannot be recovered, and the app says so. The app asks the browser to keep its data (`navigator.storage.persist()`) after you save your first plan or a backup; the browser decides.
-- **Share a plan by link.** The plan travels in the part of the link after `#`, which browsers never send to a server. Names are left out unless you tick the box. The time zone travels too. Opening a link shows the plan in your own language and saves nothing until you choose to; the app makes no network call. Links are read once and removed from the address bar.
-- **Woven-thread keepsakes.** When a plan is marked "It happened", the app weaves a small picture: one thread for you and one for each person (up to 7), with colours chosen from the plan's id, so the same plan always gives the same picture. You can add a private note. Keepsakes are encrypted with the lock, go into backups, and are removed by "Erase everything". "Your loom" shows them together, with no counts. Every picture has alt text and a written description.
-  - **Co-signing (optional, no server).** You can sign a keepsake with a key made on your device (ECDSA P-256) and send a link; the other person checks it, adds their signature and sends a link back. Notes are never signed or shared. The device key is encrypted with the lock and is not in backups, so a restored device makes a new one.
+- **Share a plan by link.** The plan travels in the part of the link after `#`, which browsers never send to a server. Names are left out unless you tick the box. The time zone travels too. Opening a link shows the plan in your own language and saves nothing until you choose to; the app makes no network call. (Beta 0.5: the link stays in the address bar until you decide, so a reload shows it again.)
+- **Woven-thread keepsakes.** When a plan is marked "It happened", the app weaves a small picture with colours chosen from the plan's id, so the same plan always gives the same picture. (Beta 0.5: it no longer shows how many people came.) You can add a private note. Keepsakes are encrypted with the lock, go into backups, and are removed by "Erase everything". "Your loom" shows them together, with no counts. Every picture has alt text and a written description.
+  - **Co-signing (optional, no server).** You can sign a keepsake (ECDSA P-256) and send a link; the other person checks it, adds their signature and sends a link back. Notes are never signed or shared. Beta 0.5: each keepsake gets its own key, encrypted with the lock and never in backups.
 - **Not done here.** The 36 suggested Spanish wording changes wait for a native speaker. Only clear errors flagged by testers were fixed. All new Spanish strings need review [VERIFY].
+
+## Beta 0.5 fixes: tester round 2
+
+Bugs and privacy only; see `../../BETA.md` for the full list and what is deferred.
+
+- **Links wait for you.** A shared link stays in the address bar until you save it, decline it, sign it or close it, so a reload shows it again. A link opened while the app is locked waits, and the lock screen says so. Opening a plan you already saved says "This plan is already in your plans". A plan can be deleted, with "Undo delete".
+- **Who can read a link.** Anyone who has a plain link can read what is in it (title, place, times, and names if included); the app now says so. Tick "Lock the link with a passphrase" to make an `s1.` link that only opens with a passphrase you give the other person some other way (in the CLI: `share --lock`, and `open-link` asks for it or reads `$S2R_SHARE_PASSPHRASE`).
+- **Fewer details in links and keepsakes.** Co-sign links, signatures and keepsakes no longer carry a people count. Every keepsake is signed with its own key. Backup screens say what kinds of things a backup holds, with no numbers.
+- **Clearer errors.** A damaged backup says it is damaged; a wrong passphrase says so. Keepsakes carry the plan's date.
+- **Easier to use.** Show/hide passphrase, text that follows your browser's font size, the time written out under each date field, a 12- or 24-hour clock setting ("Display", or `--clock` in the CLI), calmer timer focus, a "new version, reload" notice, and Spanish city names, file names and manifest [VERIFY native review].
 
 ## Privacy rules (enforced, and tested)
 
@@ -104,9 +114,9 @@ python3 $S wipe --yes                              # erase everything (never nee
 ## Tests
 
 ```bash
-python3 -m unittest discover -s apps/screen-to-room/tests -v   # 113 unit + integration + parity (node for parity; icalendar optional)
+python3 -m unittest discover -s apps/screen-to-room/tests -v   # 141 unit + integration + parity (node for parity; icalendar optional)
 node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs \
-            apps/screen-to-room/tests/beta04.test.mjs   # 35 tests
+            apps/screen-to-room/tests/beta04.test.mjs apps/screen-to-room/tests/beta05.test.mjs   # 45 tests
 python3 apps/screen-to-room/tests/ui_browser_test.py             # 17 headless-Chrome checks; screenshots-out/
 python3 apps/screen-to-room/tests/mobile_browser_test.py         # 36 checks: iPhone and Pixel emulation (needs icalendar)
 python3 apps/screen-to-room/tests/encryption_browser_test.py     # 16 checks: passphrase lock, Python <-> browser
@@ -117,7 +127,9 @@ python3 apps/screen-to-room/tests/i18n_browser_test.py           # 27 checks: ps
 python3 apps/screen-to-room/tests/group_browser_test.py          # 24 checks: groups on iPhone + Pixel (cap, links, purge, encryption, erase)
 python3 apps/screen-to-room/tests/reflect_browser_test.py        # 40 checks: reflection questions + timer (encryption, erase, pseudo-locale, Spanish 320 px, 8 axe scans)
 python3 apps/screen-to-room/tests/fixes_browser_test.py          # 58 checks: beta 0.4 fixes (zones, calendar files, undo, field errors, 200% zoom, timer, contrast, axe en+es)
-python3 apps/screen-to-room/tests/sharing_browser_test.py        # 63 checks: backups, share links, keepsakes and co-signing across two browsers, axe en+es at 320 px
+python3 apps/screen-to-room/tests/sharing_browser_test.py        # 64 checks: backups, share links, keepsakes and co-signing across two browsers, axe en+es at 320 px
+python3 apps/screen-to-room/tests/fixes05_browser_test.py        # 62 checks: beta 0.5 fixes (hidden states, keepsake dates, delete + undo, timer focus, 195 px dates, backup wording, Spanish clock and cities)
+python3 apps/screen-to-room/tests/links05_browser_test.py        # 52 checks: pending and duplicate links, locked links, per-keepsake keys, signatures, update notice
 ```
 
 The browser tests use Playwright for Python and `/usr/bin/google-chrome`, like the repo's other browser tests. CI runs all of them.
@@ -130,7 +142,7 @@ s2r/              cli, store, vault (encryption), records (schemas), invite (tex
                   share (links, backups), keepsake (weave, signatures), patterns, lab, server
 schemas/          plan, reflection and keepsake JSON Schemas
 web/              index.html, app.js, core.mjs (shared logic), vault.mjs (encryption), share.mjs, keepsake.mjs, i18n.mjs, i18n/ (en.json, es.json), style.css,
-                  sw.js (offline), manifest.webmanifest, icons/
+                  sw.js (offline), manifest.webmanifest, manifest.es.webmanifest, icons/
 tools/            make_icons.py
 sample/           sample store
 node.manifest.json  this app's DRTP-v1 node manifest (personal_edge)

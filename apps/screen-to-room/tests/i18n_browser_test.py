@@ -186,6 +186,7 @@ with sync_playwright() as p:
     pg.click("#unlock-form button[type=submit]")
     pg.wait_for_function("() => document.querySelector('#unlock-error').textContent.length > 0", timeout=30000)
     leaks(pg, "lock_screen_error", found)
+    pg.click("#forgot summary")  # beta 0.5: erase sits behind "Forgot your passphrase?"
     pg.click("#wipe-locked")
     pg.wait_for_selector("#app-sections:not([hidden])")
     leaks(pg, "after_erase", found)
@@ -206,7 +207,8 @@ with sync_playwright() as p:
     make_group_plan(pg)
     text = pg.input_value("#invite-text")
     ok("es_group_invite_text", text.startswith("¡Hola, Ana, Beto y Cata!\n¿Nos vemos? Cena con amigos, en persona.")
-       and "¿Les viene bien alguna" in text and "vie 18 dic 2026, 18:30" in text and "\nZona horaria: Chicago (UTC-6)\n" in text, text)
+       and "¿Les viene bien alguna" in text and "vie 18 dic 2026, 6:30 p. m." in text  # beta 0.5: Spanish in Mexico uses a 12-hour clock
+       and "Avísenme cuál les queda mejor." in text and "\nZona horaria: Chicago (UTC-6)\n" in text, text)
     layout(pg, "group_invite", lay)
     pg.screenshot(path=str(SHOT / "s2r_es_320_group_invite.png"), full_page=True)
     pg.fill("input[name=pass1]", PASS)

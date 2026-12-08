@@ -164,8 +164,8 @@ with sync_playwright() as p:
     before = store(pg)
     pg.click("#timer-10")
     s1 = timer_state(pg)
-    ok("timer_10_starts_at_10_00_and_focus_moves_to_stop", s1["display"] == "10:00 left" and s1["stop"] and not s1["start"]
-       and s1["focus"] == "timer-stop" and s1["status"] == "Timer started: 10 minutes. Write freely.", s1)
+    ok("timer_10_starts_at_10_00_and_focus_moves_to_pause", s1["display"] == "10:00 left" and s1["stop"] and not s1["start"]
+       and s1["focus"] == "timer-pause" and s1["status"] == "Timer started: 10 minutes. Write freely.", s1)
     pg.clock.run_for(60_000)
     ok("timer_counts_down", timer_state(pg)["display"] == "9:00 left", timer_state(pg)["display"])
     pg.focus("textarea[name=mine]")
@@ -173,10 +173,10 @@ with sync_playwright() as p:
     ok("timer_stores_nothing", store(pg) == before, [before, store(pg)])
     pg.clock.run_for(540_000)
     s2 = timer_state(pg)
-    ok("time_up_announced_without_moving_focus", s2["status"] == EN["timer.done"] and s2["display"] == ""
+    ok("time_up_announced_without_moving_focus", s2["status"] == EN["timer.done"] and s2["display"] == "0:00 left"
        and s2["start"] and not s2["stop"] and s2["focus"] == "mine", s2)
     pg.clock.run_for(5_000)
-    ok("timer_really_stopped_after_time_up", timer_state(pg)["display"] == "")
+    ok("timer_really_stopped_after_time_up", timer_state(pg)["display"] == "0:00 left")  # beta 0.5: it rests at 0:00
     pg.click("#timer-20")
     ok("timer_20_starts_at_20_00", timer_state(pg)["display"] == "20:00 left")
     pg.click("#timer-stop")
@@ -233,6 +233,7 @@ with sync_playwright() as p:
     ok("unlocked_plan_still_marked_reflected", EN["plans.reflected"] in pg.inner_text("#plans"))
     pg.reload()
     pg.wait_for_selector("#lock-panel:not([hidden])")
+    pg.click("#forgot summary")  # beta 0.5: erase sits behind "Forgot your passphrase?"
     pg.click("#wipe-locked")
     pg.wait_for_selector("#app-sections:not([hidden])")
     pg.evaluate("window.__saved()")

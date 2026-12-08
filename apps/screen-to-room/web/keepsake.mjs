@@ -3,7 +3,10 @@
 // When a plan is marked "It happened", a small piece of thread art is made from it: deterministic
 // (the same keepsake always draws the same picture), private (kept on this device, encrypted with the
 // lock, included in backups, wiped by erase) and never counted or scored.
-// Optional co-signing: each device can make an ECDSA P-256 key (WebCrypto). A keepsake travels by a
+// Beta 0.5 (privacy): links and signatures no longer carry how many people were there ("threads"),
+// and each keepsake gets its own signing key, so one person's keepsakes cannot be linked together by
+// a shared public key. Older v1 links and signatures are still read.
+// Optional co-signing: each keepsake can get an ECDSA P-256 key (WebCrypto). A keepsake travels by a
 // link the person sends themselves; the other device signs it and sends a reply link back, so both
 // copies hold both signatures. No blockchain, no server, no public record. The note is never signed
 // or shared. Mirrors s2r/keepsake.py.
@@ -13,15 +16,15 @@ const HEX12 = /^[a-f0-9]{12}$/, DATE = /^\d{4}-\d{2}-\d{2}$/, B64 = /^[A-Za-z0-9
 export function keepsakeErrors(k) {
   const e = [];
   if (typeof k !== "object" || k === null || Array.isArray(k)) return ["(root): not an object"];
-  for (const f of ["id", "date", "title", "kind", "threads"]) if (!(f in k)) e.push(`'${f}' is required`);
+  for (const f of ["id", "date", "title", "kind"]) if (!(f in k)) e.push(`'${f}' is required`);
   for (const f of Object.keys(k)) if (!["id", "plan_id", "date", "title", "kind", "threads", "note", "sigs"].includes(f)) e.push(`unknown field '${f}'`);
   if ("id" in k && !(typeof k.id === "string" && HEX12.test(k.id))) e.push("id: bad format");
   if ("plan_id" in k && !(typeof k.plan_id === "string" && HEX12.test(k.plan_id))) e.push("plan_id: bad format");
   if ("date" in k && !(typeof k.date === "string" && DATE.test(k.date))) e.push("date: YYYY-MM-DD");
-  if ("title" in k && !(typeof k.title === "string" && k.title.length >= 1 && k.title.length <= 120)) e.push("title: 1-120 characters");
+  if ("title" in k && !(typeof k.title === "string" && [...k.title].length >= 1 && [...k.title].length <= 120)) e.push("title: 1-120 characters");
   if ("kind" in k && !["in_person", "phone_call"].includes(k.kind)) e.push("kind: in_person or phone_call");
   if ("threads" in k && !(Number.isInteger(k.threads) && k.threads >= 1 && k.threads <= 7)) e.push("threads: 1-7");
-  if ("note" in k && !(typeof k.note === "string" && k.note.length <= 500)) e.push("note: up to 500 characters");
+  if ("note" in k && !(typeof k.note === "string" && [...k.note].length <= 500)) e.push("note: up to 500 characters");
   if ("sigs" in k && !(Array.isArray(k.sigs) && k.sigs.length >= 1 && k.sigs.length <= 2 && k.sigs.every((s) =>
     s && typeof s === "object" && Object.keys(s).length === 2 && typeof s.pub === "string" && s.pub.length === 87 && B64.test(s.pub)
     && typeof s.sig === "string" && s.sig.length === 86 && B64.test(s.sig))))
@@ -29,9 +32,10 @@ export function keepsakeErrors(k) {
   return e;
 }
 
-// A keepsake for a plan that just happened. `threads` = the people in it plus you (1-7).
+// A keepsake for a plan that happened, dated with the plan's own date (beta 0.5). It no longer
+// records how many people were there; "threads" is still accepted in older records.
 export function keepsakeFor(plan, id, date) {
-  return { id, plan_id: plan.id, date, title: plan.title, kind: plan.offline_step, threads: Math.min(7, (plan.people || []).length + 1) };
+  return { id, plan_id: plan.id, date, title: plan.title, kind: plan.offline_step };
 }
 
 // ---- the art: a deterministic pattern from the keepsake's own fields -------------------------
@@ -39,7 +43,7 @@ export const PALETTE = [["amber", "#B9792B"], ["teal", "#2F7F86"], ["slate", "#3
   ["moss", "#5E7D3A"], ["sky", "#3F7FBF"], ["plum", "#7A4E8C"], ["sand", "#A88B5E"]];
 export function seedOf(k) {
   let h = 0x811c9dc5; // FNV-1a over the UTF-8 bytes
-  for (const b of new TextEncoder().encode(`${k.id}|${k.title}|${k.date}|${k.kind}|${k.threads}`)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  for (const b of new TextEncoder().encode(`${k.id}|${k.title}|${k.date}|${k.kind}`)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
   return h;
 }
 function rng(seed) { // mulberry32
@@ -53,7 +57,7 @@ export function weave(k) {
   const pool = PALETTE.slice(), colors = [];
   for (let i = 0; i < 3; i++) colors.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
   const paths = [];
-  const warp = k.threads + 2;
+  const warp = 5; // fixed: the picture says nothing about how many people were there (beta 0.5)
   for (let i = 0; i < warp; i++) {
     const x = 14 + (i * 92) / (warp - 1), a = (r() - 0.5) * 18;
     paths.push({ d: `M${n1(x)} 8C${n1(x + a)} 40 ${n1(x - a)} 80 ${n1(x)} 112`, stroke: colors[i % 2 === 0 ? 0 : 2][1], width: "3.0", dash: "" });
@@ -67,10 +71,14 @@ export function weave(k) {
 
 // ---- co-signing -----------------------------------------------------------------------------
 const ALG = { name: "ECDSA", namedCurve: "P-256" }, SIGN = { name: "ECDSA", hash: "SHA-256" };
-export function keepsakeMessage(k) {
-  return new TextEncoder().encode("screen-to-room keepsake v1\n" + JSON.stringify([k.id, k.title, k.date, k.kind, k.threads]));
+// v2 (beta 0.5) signs the shared fields with no count; v1 (beta 0.4) also signed "threads".
+export function keepsakeMessage(k, version = 2) {
+  if (version === 1) return new TextEncoder().encode("screen-to-room keepsake v1\n" + JSON.stringify([k.id, k.title, k.date, k.kind, k.threads]));
+  return new TextEncoder().encode("screen-to-room keepsake v2\n" + JSON.stringify([k.id, k.title, k.date, k.kind]));
 }
-// A device key: the private part as a JWK (kept inside the store, so the lock encrypts it).
+// A signing key: the private part as a JWK (kept inside the store, so the lock encrypts it).
+// Beta 0.5: one key per keepsake (newKeepsakeKey), never one key for the whole device.
+export const newKeepsakeKey = () => newDeviceKey();
 export async function newDeviceKey() {
   const kp = await crypto.subtle.generateKey(ALG, true, ["sign", "verify"]);
   const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", kp.privateKey);
@@ -83,22 +91,28 @@ export async function signKeepsake(k, device) {
 export async function verifySig(k, s) {
   try {
     const key = await crypto.subtle.importKey("raw", b64urlDecode(s.pub), ALG, false, ["verify"]);
-    return await crypto.subtle.verify(SIGN, key, b64urlDecode(s.sig), keepsakeMessage(k));
+    const sig = b64urlDecode(s.sig);
+    if (await crypto.subtle.verify(SIGN, key, sig, keepsakeMessage(k, 2))) return true;
+    return Number.isInteger(k.threads) && await crypto.subtle.verify(SIGN, key, sig, keepsakeMessage(k, 1));
   } catch { return false; }
 }
 
 export const ASK_PREFIX = "k1.", REPLY_PREFIX = "k2.";
-const sigOk = (s) => keepsakeErrors({ id: "000000000000", date: "2000-01-01", title: "x", kind: "in_person", threads: 1, sigs: [s] }).length === 0;
-// "Please co-sign": the shared fields (never the note) and the sender's signature.
-export function askFragment(k, sig) {
-  return ASK_PREFIX + packJSON({ v: 1, id: k.id, t: k.title, d: k.date, k: k.kind, n: k.threads, pub: sig.pub, sig: sig.sig });
+const sigOk = (s) => keepsakeErrors({ id: "000000000000", date: "2000-01-01", title: "x", kind: "in_person", sigs: [s] }).length === 0;
+// "Please co-sign": the shared fields (never the note, never a count) and the sender's signature.
+// A keepsake signed under v1 still needs its "threads" to be checked, so only then is it sent (v1).
+export function askFragment(k, sig, legacy = false) {
+  if (legacy) return ASK_PREFIX + packJSON({ v: 1, id: k.id, t: k.title, d: k.date, k: k.kind, n: k.threads, pub: sig.pub, sig: sig.sig });
+  return ASK_PREFIX + packJSON({ v: 2, id: k.id, t: k.title, d: k.date, k: k.kind, pub: sig.pub, sig: sig.sig });
 }
 export function fragmentToAsk(fragment) {
   const frag = String(fragment || "").replace(/^#/, "");
   if (!frag.startsWith(ASK_PREFIX) || frag.length > 4000) throw new Error("not a co-sign link");
   const o = unpackJSON(frag.slice(ASK_PREFIX.length));
-  if (o.v !== 1 || Object.keys(o).sort().join() !== "d,id,k,n,pub,sig,t,v") throw new Error("unknown co-sign link");
-  const keepsake = { id: o.id, date: o.d, title: o.t, kind: o.k, threads: o.n };
+  const keys = Object.keys(o).sort().join();
+  if (!((o.v === 2 && keys === "d,id,k,pub,sig,t,v") || (o.v === 1 && keys === "d,id,k,n,pub,sig,t,v"))) throw new Error("unknown co-sign link");
+  const keepsake = { id: o.id, date: o.d, title: o.t, kind: o.k };
+  if (o.v === 1) keepsake.threads = o.n;
   const sig = { pub: o.pub, sig: o.sig };
   if (keepsakeErrors(keepsake).length || !sigOk(sig)) throw new Error("bad co-sign link");
   return { keepsake, sig };

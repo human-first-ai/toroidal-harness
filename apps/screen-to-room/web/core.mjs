@@ -27,7 +27,7 @@ export function humanTime(option, S, withYear = false) {
 // ---- time zones (beta 0.4) -----------------------------------------------------------------
 // A plan keeps the IANA time zone it was made in (plan.tz), so the invite can say which zone its
 // times are in and the calendar file means the same instant on every device. Mirrors s2r/invite.py.
-export const APP_VERSION = "0.4.0";
+export const APP_VERSION = "0.5.0";
 export const ZONE = /^(?:UTC|[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){1,2})$/;
 const offsetFormats = new Map();
 // UTC offset in minutes of zone `tz` at instant `ms`.
@@ -65,8 +65,31 @@ export function offsetLabel(min) {
 // "Chicago (UTC-6)"; offsets differ only when the options fall on both sides of a clock change.
 export function zoneLabel(tz, options, S) {
   const offs = [...new Set(options.map((o) => offsetLabel(zoneOffset(tz, zoneInstant(o, tz)))))].join(" / ");
-  const city = tz.includes("/") && !tz.startsWith("Etc/") ? tz.split("/").pop().replace(/_/g, " ") : "";
-  return city ? fmt(S["time.zone"], { city, offset: offs }) : offs;
+  return zoneCity(tz, S) ? fmt(S["time.zone"], { city: zoneCity(tz, S), offset: offs }) : offs;
+}
+// The city part of an IANA zone, in the language of S when the strings file names it
+// ("city.New_York": "Nueva York"); otherwise the IANA name with spaces. Beta 0.5.
+export function zoneCity(tz, S) {
+  if (!tz.includes("/") || tz.startsWith("Etc/")) return "";
+  const seg = tz.split("/").pop();
+  return S[`city.${seg}`] || seg.replace(/_/g, " ");
+}
+// Characters as people count them for limits (code points, the same as JSON Schema and Python),
+// so an emoji counts once, not twice. Beta 0.5.
+export const clen = (s) => [...String(s)].length;
+// The date a plan happened, for its keepsake: the latest time option already past, else the first. Beta 0.5.
+export function happenedDate(plan, now = Date.now()) {
+  const tz = safeZone(plan.tz);
+  const past = plan.options.filter((o) => zoneInstant(o, tz) <= now).sort();
+  return (past.length ? past[past.length - 1] : [...plan.options].sort()[0]).slice(0, 10);
+}
+// Two plans are the same shared plan when everything a share link carries (except names) matches.
+// Used to notice a link that was already saved, without putting any id in the link. Beta 0.5.
+export const planKey = (p) => JSON.stringify([p.title, p.offline_step, [...p.options].sort(), p.duration_minutes, p.tz || "", p.place || ""]);
+// A name list with the same name twice, ignoring case and accents composition ("Ana", "ANA"). Beta 0.5.
+export function hasDuplicateName(names) {
+  const seen = new Set(names.map((n) => n.normalize("NFC").toLowerCase()));
+  return seen.size !== names.length;
 }
 
 // "Ana", "Ana and Ben", "Ana, Ben and Cara" (separators from the strings file).
@@ -77,7 +100,7 @@ export function joinNames(names, S) {
 
 // "Ana, Ben ,, Cara" -> ["Ana", "Ben", "Cara"]. Validation happens in planErrors.
 export function parsePeople(text) {
-  return String(text || "").split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+  return String(text || "").split(/[,;\n]/).map((s) => s.trim().normalize("NFC")).filter(Boolean);
 }
 
 export function inviteText(plan, S, tz = safeZone(plan.tz)) {
@@ -85,8 +108,12 @@ export function inviteText(plan, S, tz = safeZone(plan.tz)) {
   const group = people.length > 1;
   const one = plan.options.length === 1;
   const lines = [];
-  if (people.length) lines.push(fmt(S["invite.hello"], { names: joinNames(people, S) }));
-  lines.push(fmt(S[plan.offline_step === "phone_call" ? "invite.ask_call" : "invite.ask"], { title: plan.title, step: S[`step.${plan.offline_step}`] }));
+  // Beta 0.5: a plan that already happened gets a plain summary, not "Want to get together?".
+  const done = plan.status === "happened";
+  if (people.length && !done) lines.push(fmt(S["invite.hello"], { names: joinNames(people, S) }));
+  const ask = done ? "invite.recap" : plan.offline_step === "phone_call" ? "invite.ask_call" : "invite.ask";
+  lines.push(fmt(S[ask], { title: plan.title, step: S[`step.${plan.offline_step}`] }));
+  if (done && people.length) lines.push(fmt(S["invite.recap_with"], { names: joinNames(people, S) }));
   if (plan.place) lines.push(fmt(S["invite.where"], { place: plan.place }));
   if (one) {
     lines.push(fmt(S["invite.when"], { time: humanTime(plan.options[0], S, true), minutes: plan.duration_minutes }));
@@ -95,16 +122,17 @@ export function inviteText(plan, S, tz = safeZone(plan.tz)) {
     plan.options.forEach((o, i) => lines.push(`  ${i + 1}. ${humanTime(o, S, true)}`));
   }
   lines.push(fmt(S["invite.zone"], { zone: zoneLabel(tz, plan.options, S) }));
-  lines.push(S[one ? (group ? "invite.reply_one_group" : "invite.reply_one") : (group ? "invite.reply_group" : "invite.reply")]);
+  if (!done) lines.push(S[one ? (group ? "invite.reply_one_group" : "invite.reply_one") : (group ? "invite.reply_group" : "invite.reply")]);
   return lines.join("\n");
 }
 
 // RFC 5545 section 3.1: fold lines longer than 75 octets (CRLF + space), never splitting a character.
+// Beta 0.5: never splitting an escape like "\," either (valid, but some calendar apps misread it).
 export function fold(line) {
   const enc = new TextEncoder();
   const out = [];
   let cur = "";
-  for (const ch of line) {
+  for (const ch of line.match(/\\.|[\s\S]/gu) || []) {
     const limit = out.length ? 74 : 75;
     if (enc.encode(cur + ch).length > limit) { out.push(cur); cur = ch; } else cur += ch;
   }
@@ -299,18 +327,18 @@ export function planErrors(p) {
     if (!(k in p)) e.push(`'${k}' is required`);
   for (const k of only(p, keys)) e.push(`unknown field '${k}'`);
   if ("id" in p && !/^[a-f0-9]{12}$/.test(p.id)) e.push("id: bad format");
-  if ("title" in p && !(typeof p.title === "string" && p.title.length >= 1 && p.title.length <= 120)) e.push("title: 1-120 characters");
+  if ("title" in p && !(typeof p.title === "string" && clen(p.title) >= 1 && clen(p.title) <= 120)) e.push("title: 1-120 characters");
   if ("offline_step" in p && !KINDS.includes(p.offline_step)) e.push("offline_step: in_person or phone_call");
   if ("people" in p && !(Array.isArray(p.people) && p.people.length >= 1 && p.people.length <= MAX_PEOPLE
       && p.people.every(personOk) && new Set(p.people).size === p.people.length))
     e.push(`people: 1-${MAX_PEOPLE} different first names or nicknames`);
-  if ("place" in p && !(typeof p.place === "string" && p.place.length <= 120)) e.push("place: up to 120 characters");
+  if ("place" in p && !(typeof p.place === "string" && clen(p.place) <= 120)) e.push("place: up to 120 characters");
   if ("options" in p && !(Array.isArray(p.options) && p.options.length >= 1 && p.options.length <= 3 && p.options.every((o) => typeof o === "string" && OPTION.test(o))))
     e.push("options: 1-3 times as YYYY-MM-DDTHH:MM");
   if ("duration_minutes" in p && !(isInt(p.duration_minutes) && p.duration_minutes >= 15 && p.duration_minutes <= 480)) e.push("duration_minutes: 15-480");
   if ("status" in p && !["planned", "happened", "not_this_time"].includes(p.status)) e.push("status: unknown");
   if ("created" in p && !/^\d{4}-\d{2}-\d{2}$/.test(p.created)) e.push("created: YYYY-MM-DD");
-  if ("note" in p && !(typeof p.note === "string" && p.note.length <= 1000)) e.push("note: up to 1000 characters");
+  if ("note" in p && !(typeof p.note === "string" && clen(p.note) <= 1000)) e.push("note: up to 1000 characters");
   if ("tz" in p && !(typeof p.tz === "string" && p.tz.length <= 64 && ZONE.test(p.tz))) e.push("tz: an IANA time zone name");
   return e;
 }
@@ -320,16 +348,16 @@ export function planErrors(p) {
 export function planFieldErrors(p) {
   const e = {};
   if (!p.title) e.title = ["err.title_empty", {}];
-  else if (p.title.length > 120) e.title = ["err.title_long", { count: p.title.length, max: 120 }];
+  else if (clen(p.title) > 120) e.title = ["err.title_long", { count: clen(p.title), max: 120 }];
   if (!p.options || !p.options.length) e.options = ["err.when_missing", {}];
   if (!(isInt(p.duration_minutes) && p.duration_minutes >= 15 && p.duration_minutes <= 480)) e.duration_minutes = ["err.minutes", {}];
-  if (p.place && p.place.length > 120) e.place = ["err.place", {}];
+  if (p.place && clen(p.place) > 120) e.place = ["err.place", {}];
   const ppl = p.people || [];
   if (ppl.length > MAX_PEOPLE) e.people = ["err.people_many", {}];
   else if (ppl.some((n) => n.includes("@"))) e.people = ["err.people_email", {}];
   else if (ppl.some((n) => /[0-9]{3}/.test(n))) e.people = ["err.people_number", {}];
   else if (ppl.some((n) => [...n].length > 40)) e.people = ["err.people_long", {}];
-  else if (new Set(ppl).size !== ppl.length) e.people = ["err.people_dup", {}];
+  else if (hasDuplicateName(ppl)) e.people = ["err.people_dup", {}];
   else if (!ppl.every(personOk)) e.people = ["err.people_other", {}];
   return e;
 }
@@ -338,10 +366,10 @@ export function reflectionErrors(r) {
   const e = [];
   for (const k of ["id", "plan_id", "date", "noticed", "next_offline_step"]) if (!(k in r)) e.push(`'${k}' is required`);
   for (const k of only(r, ["id", "plan_id", "date", "noticed", "carry_forward", "outside_control", "in_my_hands", "next_offline_step"])) e.push(`unknown field '${k}'`);
-  if ("next_offline_step" in r && !(typeof r.next_offline_step === "string" && r.next_offline_step.trim().length >= 1 && r.next_offline_step.length <= 200))
+  if ("next_offline_step" in r && !(typeof r.next_offline_step === "string" && r.next_offline_step.trim().length >= 1 && clen(r.next_offline_step) <= 200))
     e.push("next_offline_step: required, 1-200 characters");
-  for (const k of ["noticed", "carry_forward", "outside_control"]) if (k in r && !(typeof r[k] === "string" && r[k].length <= 2000)) e.push(`${k}: up to 2000 characters`);
-  if ("in_my_hands" in r && !(typeof r.in_my_hands === "string" && r.in_my_hands.length <= 500)) e.push("in_my_hands: up to 500 characters");
+  for (const k of ["noticed", "carry_forward", "outside_control"]) if (k in r && !(typeof r[k] === "string" && clen(r[k]) <= 2000)) e.push(`${k}: up to 2000 characters`);
+  if ("in_my_hands" in r && !(typeof r.in_my_hands === "string" && clen(r.in_my_hands) <= 500)) e.push("in_my_hands: up to 500 characters");
   if ("id" in r && !/^[a-f0-9]{12}$/.test(r.id)) e.push("id: bad format");
   if ("plan_id" in r && !/^[a-f0-9]{12}$/.test(r.plan_id)) e.push("plan_id: bad format");
   if ("date" in r && !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) e.push("date: YYYY-MM-DD");

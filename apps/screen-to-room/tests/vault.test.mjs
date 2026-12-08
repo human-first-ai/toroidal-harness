@@ -18,7 +18,7 @@ test("seal then open round-trips the data (unicode included)", async () => {
 
 test("envelope has the documented fields and hides the plaintext", async () => {
   const env = await v.seal(DATA, await v.newKey("correct horse battery", FAST));
-  assert.deepEqual(Object.keys(env).sort(), ["cipher", "ciphertext", "format", "iterations", "iv", "kdf", "salt"]);
+  assert.deepEqual(Object.keys(env).sort(), ["check", "cipher", "ciphertext", "format", "iterations", "iv", "kdf", "salt"]); // beta 0.5: key check
   assert.equal(env.format, "s2r-envelope-1");
   assert.equal(env.kdf, "PBKDF2-HMAC-SHA256");
   assert.equal(env.cipher, "AES-256-GCM");
