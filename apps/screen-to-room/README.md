@@ -23,6 +23,7 @@ python3 $S plan --title "Coffee and a walk" --kind in_person --place "The park" 
                 --when 2026-12-12T09:30 --when 2026-12-13T10:00 --minutes 60
 python3 $S list
 python3 $S invite <id> --ics coffee.ics --sms      # reads the number from the prompt; never saved
+                                                   # add --platform ios for an iPhone (sms:N&body=); default android (sms:N?body=)
 python3 $S done <id>                               # or: done <id> --not-this-time
 python3 $S reflect <id> --noticed "..." --next "Suggest a walk next week"
 python3 $S export-patterns                         # optional; clipped, noised shares in a local file
@@ -42,9 +43,10 @@ python3 $S wipe --yes                              # erase everything
 ## Tests
 
 ```bash
-python3 -m unittest discover -s apps/screen-to-room/tests -v   # 26 unit + 6 integration (needs node for parity)
-node --test apps/screen-to-room/tests/core.test.mjs              # 6 browser-logic tests
+python3 -m unittest discover -s apps/screen-to-room/tests -v   # 37 unit + integration (node for parity; icalendar optional)
+node --test apps/screen-to-room/tests/core.test.mjs              # 9 browser-logic tests
 python3 apps/screen-to-room/tests/ui_browser_test.py             # 17 headless-Chrome checks; screenshots-out/
+python3 apps/screen-to-room/tests/mobile_browser_test.py         # 36 checks: iPhone and Pixel emulation (needs icalendar)
 ```
 
 The browser test uses Playwright for Python and `/usr/bin/google-chrome`, like the repo's other browser tests.
@@ -60,3 +62,8 @@ sample/           sample store
 node.manifest.json  this app's DRTP-v1 node manifest (personal_edge)
 tests/            unit, integration/parity, Node, and browser tests
 ```
+
+## Calendar file and text hand-off details
+
+- **Calendar file (.ics):** RFC 5545, CRLF line endings, lines folded at 75 octets without splitting characters, a UID and a UTC DTSTAMP. Times you enter are local wall-clock times; the file stores them in UTC (`...Z`), so any calendar app shows the same moment. No attendees or contact details.
+- **Text hand-off:** the web UI detects the platform. iPhone and iPad get `sms:NUMBER&body=...`; Android and others get `sms:NUMBER?body=...` (RFC 5724). The body is percent-encoded UTF-8, so emoji and line breaks survive. This has been checked in headless Chrome with iPhone and Pixel emulation, not on real phones [VERIFY].
