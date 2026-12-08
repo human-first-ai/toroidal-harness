@@ -18,7 +18,7 @@ from s2r import invite  # noqa: E402
 from s2r.records import NODE_V, PLAN_V, REFLECTION_V, errors  # noqa: E402
 
 
-ENV = dict(os.environ, TZ="America/Chicago")
+ENV = {k: v for k, v in dict(os.environ, TZ="America/Chicago").items() if k != "S2R_PASSPHRASE"}
 
 
 def run(args, data_dir, stdin=None):

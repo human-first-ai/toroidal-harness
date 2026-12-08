@@ -4,12 +4,13 @@ import argparse
 import datetime as dt
 import getpass
 import json
+import os
 import pathlib
 import shutil
 import sys
 import tempfile
 
-from . import __version__, invite, lab, patterns
+from . import __version__, invite, lab, patterns, vault
 from .paths import SAMPLE_STORE
 from .records import RecordError, load_node_manifest, new_id
 from .store import Store
@@ -21,10 +22,22 @@ def _today():
 
 def cmd_check(args, store):
     m = load_node_manifest()
-    data = store.load()
     print(f"node manifest OK: {m['node_id']} ({m['domain_lane']}), scoring off, "
           f"raw text local only, transient-contact TTL {m['privacy_policy']['transient_contact_ttl_seconds']}s")
-    print(f"store OK: {store.path} ({len(data['plans'])} plans, {len(data['reflections'])} reflections)")
+    data = store.load()
+    lock = "passphrase-encrypted" if store.is_encrypted() else "not encrypted"
+    print(f"store OK: {store.path} ({len(data['plans'])} plans, {len(data['reflections'])} reflections, {lock})")
+
+
+def cmd_protect(args, store):
+    store.protect()
+    print(f"store encrypted with your passphrase ({vault.CIPHER}, {vault.KDF}, {vault.DEFAULT_ITERATIONS:,} rounds).")
+    print("If you forget the passphrase the data cannot be recovered. `wipe --yes` still works without it.")
+
+
+def cmd_unprotect(args, store):
+    store.unprotect()
+    print("store decrypted: it is plain JSON on this device again")
 
 
 def cmd_plan(args, store):
@@ -153,6 +166,8 @@ def cmd_demo(args, store):
 def build_parser():
     p = argparse.ArgumentParser(prog="s2r", description="Screen-to-Room alpha: software does the logistics, the time goes offline.")
     p.add_argument("--data-dir", help="where the store lives (default: $S2R_DATA_DIR or ~/.local/share/screen-to-room)")
+    p.add_argument("--ask-passphrase", action="store_true",
+                   help="prompt for the store passphrase (otherwise $S2R_PASSPHRASE is used if set)")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="validate the node manifest and the local store").set_defaults(fn=cmd_check)
@@ -186,6 +201,8 @@ def build_parser():
     sp = sub.add_parser("export-patterns", help="write a clipped, noised structural pattern to a local file")
     sp.add_argument("--out")
     sp.set_defaults(fn=cmd_export)
+    sub.add_parser("protect", help="encrypt the local store with a passphrase (no recovery if forgotten)").set_defaults(fn=cmd_protect)
+    sub.add_parser("unprotect", help="decrypt the local store back to plain JSON").set_defaults(fn=cmd_unprotect)
     sub.add_parser("lab", help="show the DRTP-v1.1 fixed-point properties").set_defaults(fn=cmd_lab)
     sp = sub.add_parser("wipe", help="erase all local data")
     sp.add_argument("--yes", action="store_true")
@@ -200,6 +217,15 @@ def build_parser():
     return p
 
 
+def _passphrase(args):
+    if not args.ask_passphrase:
+        return os.environ.get("S2R_PASSPHRASE") or None
+    p = getpass.getpass("Store passphrase: ")
+    if args.cmd == "protect" and getpass.getpass("Type it again: ") != p:
+        raise RecordError("the two passphrases do not match")
+    return p
+
+
 def main(argv=None, stdin=None):
     args = build_parser().parse_args(argv)
     old = sys.stdin
@@ -208,7 +234,7 @@ def main(argv=None, stdin=None):
         sys.stdin = io.StringIO(stdin)
     try:
         load_node_manifest()  # refuse to run with an invalid or permissive manifest
-        args.fn(args, Store(args.data_dir))
+        args.fn(args, Store(args.data_dir, _passphrase(args)))
         return 0
     except (RecordError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)

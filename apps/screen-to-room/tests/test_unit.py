@@ -266,11 +266,14 @@ class ServerTests(unittest.TestCase):
 class NoNetworkTests(unittest.TestCase):
     def test_no_outbound_network_code_or_external_urls(self):
         allowed = ("http://127.0.0.1", "https://json-schema.org/draft/2020-12/schema")
-        files = list((APP / "s2r").glob("*.py")) + list((APP / "web").glob("*")) + [APP / "s2r.py"]
+        web = [f for f in (APP / "web").rglob("*") if f.suffix in (".html", ".js", ".mjs", ".css", ".webmanifest", ".json")]
+        files = list((APP / "s2r").glob("*.py")) + web + [APP / "s2r.py"]
+        self.assertTrue(any(f.name == "sw.js" for f in files))
         for f in files:
             text = f.read_text()
             with self.subTest(f=f.name):
-                for banned in ("urllib.request", "requests", "socket.create_connection", "XMLHttpRequest", "WebSocket", "sendBeacon"):
+                for banned in ("urllib.request", "import requests", "from requests", "socket.create_connection",
+                               "XMLHttpRequest", "WebSocket", "sendBeacon", "EventSource", "RTCPeerConnection"):
                     self.assertNotIn(banned, text)
                 for token in text.replace('"', " ").replace("'", " ").replace("(", " ").split():
                     if token.startswith(("http://", "https://")):
