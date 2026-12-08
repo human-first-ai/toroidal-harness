@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Contributor: Grok (Grokbot). Pure logic for the web UI, shared with the Node tests.
 // Mirrors s2r/invite.py and the JSON Schemas; tests check both sides agree.
+// Beta 0.3: every user-facing word comes from a strings object `S` (web/i18n/<lang>.json).
+import { fmt } from "./i18n.mjs";
 
-export const STEP_WORDS = { in_person: "in person", phone_call: "a phone call" };
-const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const KINDS = ["in_person", "phone_call"];
+export const MAX_PEOPLE = 6;
 const OPTION = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 
 function parseLocal(option) {
@@ -14,23 +15,39 @@ function parseLocal(option) {
   return new Date(Date.UTC(y, mo - 1, da, h, mi)); // treated as floating local time
 }
 
-export function humanTime(option) {
+export function humanTime(option, S) {
   const t = parseLocal(option);
   const h = t.getUTCHours(), m = String(t.getUTCMinutes()).padStart(2, "0");
   const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${DAYS[t.getUTCDay()]} ${MONTHS[t.getUTCMonth()]} ${t.getUTCDate()}, ${h12}:${m} ${h < 12 ? "AM" : "PM"}`;
+  const time = S["time.clock"] === "24h" ? `${h}:${m}` : `${h12}:${m} ${h < 12 ? S["time.am"] : S["time.pm"]}`;
+  return fmt(S["time.pattern"], { wd: S["time.days"][t.getUTCDay()], mon: S["time.months"][t.getUTCMonth()], d: t.getUTCDate(), time });
 }
 
-export function inviteText(plan) {
-  const lines = [`Want to get together? ${plan.title}, ${STEP_WORDS[plan.offline_step]}.`];
-  if (plan.place) lines.push(`Where: ${plan.place}`);
+// "Ana", "Ana and Ben", "Ana, Ben and Cara" (separators from the strings file).
+export function joinNames(names, S) {
+  if (names.length <= 1) return names.join("");
+  return names.slice(0, -1).join(S["list.sep"]) + S["list.and"] + names[names.length - 1];
+}
+
+// "Ana, Ben ,, Cara" -> ["Ana", "Ben", "Cara"]. Validation happens in planErrors.
+export function parsePeople(text) {
+  return String(text || "").split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
+}
+
+export function inviteText(plan, S) {
+  const people = plan.people || [];
+  const group = people.length > 1;
+  const lines = [];
+  if (people.length) lines.push(fmt(S["invite.hello"], { names: joinNames(people, S) }));
+  lines.push(fmt(S["invite.ask"], { title: plan.title, step: S[`step.${plan.offline_step}`] }));
+  if (plan.place) lines.push(fmt(S["invite.where"], { place: plan.place }));
   if (plan.options.length === 1) {
-    lines.push(`When: ${humanTime(plan.options[0])} (${plan.duration_minutes} min)`);
+    lines.push(fmt(S["invite.when"], { time: humanTime(plan.options[0], S), minutes: plan.duration_minutes }));
   } else {
-    lines.push(`Any of these work? (${plan.duration_minutes} min)`);
-    plan.options.forEach((o, i) => lines.push(`  ${i + 1}. ${humanTime(o)}`));
+    lines.push(fmt(S[group ? "invite.any_group" : "invite.any"], { minutes: plan.duration_minutes }));
+    plan.options.forEach((o, i) => lines.push(`  ${i + 1}. ${humanTime(o, S)}`));
   }
-  lines.push("Reply with what works for you.");
+  lines.push(S[group ? "invite.reply_group" : "invite.reply"]);
   return lines.join("\n");
 }
 
@@ -77,6 +94,17 @@ export function smsLink(digits, body, platform = "android") {
   return `sms:${digits}${platform === "ios" ? "&" : "?"}body=${encodeURIComponent(body)}`;
 }
 
+// Several recipients (beta 0.3). Android / RFC 5724: sms:N1,N2?body=...  iOS Messages:
+// sms:/open?addresses=N1,N2&body=...  One recipient uses smsLink. Real phones: [VERIFY].
+export function smsGroupLink(list, body, platform = "android") {
+  if (list.length === 1) return smsLink(list[0], body, platform);
+  if (platform !== "ios" && platform !== "android") throw new Error("platform must be ios or android");
+  const enc = encodeURIComponent(body);
+  return platform === "ios"
+    ? `sms:/open?addresses=${list.map(encodeURIComponent).join(",")}&body=${enc}`
+    : `sms:${list.join(",")}?body=${enc}`;
+}
+
 // iPhone, iPod, iPad, and iPadOS (which reports as a Mac with touch).
 export function detectPlatform(userAgent = "", maxTouchPoints = 0) {
   if (/iPhone|iPad|iPod/.test(userAgent)) return "ios";
@@ -97,6 +125,34 @@ export class TransientContact {
     if (this.#digits === null) throw new Error("already handed off and purged");
     const link = smsLink(this.#digits, body, platform);
     this.#digits = null;
+    return link;
+  }
+  toJSON() { throw new Error("transient contacts cannot be serialised"); }
+}
+
+const PHONE = /^\+?[0-9][0-9 ().-]{5,20}$/;
+function coded(message, code) { const e = new Error(message); e.code = code; return e; }
+
+// Up to 6 phone numbers for one group hand-off, then all purged (TTL 0). Never stored.
+export class TransientGroup {
+  #list; #size;
+  static parse(text, ttlSeconds = 0) {
+    return new TransientGroup(String(text || "").split(/[,;\n]/).map((s) => s.trim()).filter(Boolean), ttlSeconds);
+  }
+  constructor(numbers, ttlSeconds = 0) {
+    if (ttlSeconds !== 0) throw coded("transient contacts must have TTL 0", "ttl");
+    if (!numbers.length) throw coded("type at least one phone number", "none");
+    if (numbers.length > MAX_PEOPLE) throw coded(`up to ${MAX_PEOPLE} numbers at a time`, "too_many");
+    if (!numbers.every((n) => PHONE.test(String(n).trim()))) throw coded("that does not look like a phone number", "bad_number");
+    this.#list = numbers.map((n) => String(n).replace(/[^0-9+]/g, ""));
+    this.#size = this.#list.length;
+  }
+  get size() { return this.#size; }
+  get purged() { return this.#list === null; }
+  handOff(body, platform = "android") {
+    if (this.#list === null) throw coded("already handed off and purged", "purged");
+    const link = smsGroupLink(this.#list, body, platform);
+    this.#list.fill(""); this.#list = null; // TTL 0: purge at hand-off
     return link;
   }
   toJSON() { throw new Error("transient contacts cannot be serialised"); }
@@ -141,15 +197,23 @@ export function manifestErrors(m) {
   return e;
 }
 
+// A first name or nickname: 1-40 characters, trimmed, one line, no run of 3+ digits (so a phone
+// number cannot be stored as a "name") and no "@" (no email addresses). Same as plan.schema.json.
+const PERSON = /^(?![\s\S]*[\n\r])(?!.*[0-9]{3})(?!.*@)\S(?:.*\S)?$/u;
+const personOk = (n) => typeof n === "string" && PERSON.test(n) && [...n].length <= 40;
+
 export function planErrors(p) {
   const e = [];
-  const keys = ["id", "title", "offline_step", "place", "options", "duration_minutes", "status", "created", "note"];
+  const keys = ["id", "title", "offline_step", "place", "people", "options", "duration_minutes", "status", "created", "note"];
   for (const k of ["id", "title", "offline_step", "options", "duration_minutes", "status", "created"])
     if (!(k in p)) e.push(`'${k}' is required`);
   for (const k of only(p, keys)) e.push(`unknown field '${k}'`);
   if ("id" in p && !/^[a-f0-9]{12}$/.test(p.id)) e.push("id: bad format");
   if ("title" in p && !(typeof p.title === "string" && p.title.length >= 1 && p.title.length <= 120)) e.push("title: 1-120 characters");
-  if ("offline_step" in p && !(p.offline_step in STEP_WORDS)) e.push("offline_step: in_person or phone_call");
+  if ("offline_step" in p && !KINDS.includes(p.offline_step)) e.push("offline_step: in_person or phone_call");
+  if ("people" in p && !(Array.isArray(p.people) && p.people.length >= 1 && p.people.length <= MAX_PEOPLE
+      && p.people.every(personOk) && new Set(p.people).size === p.people.length))
+    e.push(`people: 1-${MAX_PEOPLE} different first names or nicknames`);
   if ("place" in p && !(typeof p.place === "string" && p.place.length <= 120)) e.push("place: up to 120 characters");
   if ("options" in p && !(Array.isArray(p.options) && p.options.length >= 1 && p.options.length <= 3 && p.options.every((o) => typeof o === "string" && OPTION.test(o))))
     e.push("options: 1-3 times as YYYY-MM-DDTHH:MM");
