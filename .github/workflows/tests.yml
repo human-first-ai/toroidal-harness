@@ -3,6 +3,7 @@
 # web page logic tests, the legacy page tests and the headless-browser UI check.
 # Beta 0.2 (Grok (Grokbot), 2026-12-08): encryption-at-rest, offline/installable (PWA) and
 # accessibility (axe-core, keyboard, screen-reader names) browser tests.
+# Beta 0.3 (2026-12-08): translation (pseudo-locale, Spanish layout and axe) and group-plan tests.
 name: Tests
 
 on:
@@ -50,8 +51,8 @@ jobs:
       - name: Screen-to-Room unit and integration tests (includes Python/JavaScript parity)
         run: python -m unittest discover -s apps/screen-to-room/tests -v
 
-      - name: Web page logic and encryption tests (Node)
-        run: node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs
+      - name: Web page logic, encryption, translation and group tests (Node)
+        run: node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs
 
   browser:
     name: Headless browser (legacy pages + Screen-to-Room UI)
@@ -112,6 +113,12 @@ jobs:
 
       - name: Screen-to-Room accessibility, WCAG 2.2 AA with axe-core + keyboard (fails the job if any check fails)
         run: python apps/screen-to-room/tests/a11y_browser_test.py
+
+      - name: Screen-to-Room translation (pseudo-locale, Spanish at 320 px, axe in Spanish; fails the job if any check fails)
+        run: python apps/screen-to-room/tests/i18n_browser_test.py
+
+      - name: Screen-to-Room group plans, up to 6 people (iPhone + Pixel; fails the job if any check fails)
+        run: python apps/screen-to-room/tests/group_browser_test.py
 
       - name: Upload screenshots
         if: always()
