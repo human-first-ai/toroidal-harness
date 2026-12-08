@@ -35,7 +35,7 @@
 
     <div id="app-sections">
     <section aria-labelledby="h-plan">
-      <h2 id="h-plan">1. Plan something offline</h2>
+      <h2 id="h-plan" tabindex="-1">1. Plan something offline</h2>
       <form id="plan-form" novalidate>
         <label>What is it? <input name="title" maxlength="120" required placeholder="Coffee and a walk"></label>
         <fieldset>
@@ -56,9 +56,10 @@
     </section>
 
     <section aria-labelledby="h-plans">
-      <h2 id="h-plans">2. Your plans</h2>
+      <h2 id="h-plans" tabindex="-1">2. Your plans</h2>
       <p class="hint">Stored only in this browser. No counts, streaks or scores.</p>
       <ul id="plans"></ul>
+      <p class="hint" id="plans-status" role="status"></p>
     </section>
 
     <section id="invite-panel" aria-labelledby="h-invite" hidden>

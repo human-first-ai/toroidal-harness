@@ -158,6 +158,9 @@ $("#reflect-form").addEventListener("submit", (ev) => {
   if (errs.length) return;
   const d = load(); d.reflections.push(r); save();
   $("#reflect-panel").hidden = true; render();
+  // The focused form just disappeared: put focus somewhere sensible and say what happened.
+  $("#h-plans").focus();
+  $("#plans-status").textContent = "Reflection saved. Next offline step: " + r.next_offline_step;
 });
 
 $("#load-sample").addEventListener("click", () => {
@@ -168,12 +171,15 @@ $("#load-sample").addEventListener("click", () => {
 
 function eraseAll() {
   if (!window.confirm("Erase all plans and reflections stored in this browser?")) return;
+  const fromLock = !$("#lock-panel").hidden;
   localStorage.removeItem(KEY);
   saving = saving.then(() => localStorage.removeItem(KEY)); // also after any write still queued
   state = empty(); vkey = null; current = null;
   $("#invite-text").value = "";
   $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true;
   showApp();
+  $("#protect-status").textContent = "Everything stored in this browser was erased.";
+  if (fromLock) $("#h-plan").focus();
 }
 $("#wipe").addEventListener("click", eraseAll);
 $("#wipe-locked").addEventListener("click", eraseAll);
@@ -201,6 +207,7 @@ $("#unlock-form").addEventListener("submit", async (ev) => {
     state = clean(data); vkey = key; input.value = "";
     showApp();
     $("#protect-status").textContent = "Unlocked.";
+    $("#h-plan").focus();
   } catch (e) {
     $("#unlock-error").textContent = e instanceof vault.VaultError && e.message.startsWith("wrong")
       ? "That passphrase did not unlock your data. Try again." : "This data could not be read: " + e.message;

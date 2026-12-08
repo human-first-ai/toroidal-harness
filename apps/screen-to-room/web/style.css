@@ -17,7 +17,9 @@ label.inline input { display: inline; width: 1.2rem; height: 1.2rem; min-height:
 fieldset { border: 1px solid #ddd5c8; border-radius: .4rem; }
 .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 .8rem; }
 button { min-height: 44px; min-width: 44px; font: inherit; padding: .5rem 1rem; border: 0; border-radius: .4rem; background: var(--slate); color: var(--cream); cursor: pointer; margin: .3rem .3rem .3rem 0; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, h2:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+/* Date/time inputs focus an inner segment, which never matches :focus-visible on the input itself. */
+input[type="datetime-local"]:focus, input[type="datetime-local"]:focus-within { outline: 3px solid var(--amber); outline-offset: 2px; }
 button.secondary { background: #e9e2d6; color: var(--ink); }
 button.danger { background: #7a2e22; }
 .row { display: flex; flex-wrap: wrap; }
