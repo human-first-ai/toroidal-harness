@@ -134,8 +134,39 @@ function openInvite(id) {
 function openReflect(id) {
   current = id;
   $("#reflect-form").reset();
+  stopTimer(null);
   showPanel("#reflect-panel");
 }
+
+// ---- optional writing timer: nothing about it is stored ------------------------------------
+let timer = null; // { end, id }
+function timerShow(running) {
+  $("#timer-10").hidden = running; $("#timer-20").hidden = running; $("#timer-stop").hidden = !running;
+}
+function timerTick() {
+  const left = Math.max(0, Math.ceil((timer.end - Date.now()) / 1000));
+  say("#timer-display", "timer.left", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` });
+  if (left === 0) stopTimer("timer.done");
+}
+function startTimer(minutes) {
+  stopTimer(null);
+  timer = { end: Date.now() + minutes * 60000, id: setInterval(() => timerTick(), 1000) };
+  timerShow(true);
+  say("#timer-status", "timer.started", { minutes });
+  timerTick();
+  $("#timer-stop").focus();
+}
+function stopTimer(key) {
+  const wasRunning = !!timer;
+  if (timer) { clearInterval(timer.id); timer = null; }
+  timerShow(false);
+  say("#timer-display", null);
+  say("#timer-status", key);
+  if (wasRunning && key === "timer.stopped") $("#timer-10").focus({ preventScroll: true }); // the stop button just vanished; "done" never moves focus while someone is writing
+}
+$("#timer-10").addEventListener("click", () => startTimer(10));
+$("#timer-20").addEventListener("click", () => startTimer(20));
+$("#timer-stop").addEventListener("click", () => stopTimer("timer.stopped"));
 
 const ERROR_KEYS = ["title", "options", "duration_minutes", "place", "people"];
 $("#plan-form").addEventListener("submit", (ev) => {
@@ -196,10 +227,15 @@ $("#reflect-form").addEventListener("submit", (ev) => {
     next_offline_step: String(f.get("next") || "").trim() };
   const carry = String(f.get("carry") || "").trim();
   if (carry) r.carry_forward = carry;
+  const outside = String(f.get("outside") || "").trim();
+  if (outside) r.outside_control = outside;
+  const mine = String(f.get("mine") || "").trim();
+  if (mine) r.in_my_hands = mine;
   const errs = reflectionErrors(r);
   say("#reflect-error", errs.length ? "reflect.error" : null);
   if (errs.length) return;
   const d = load(); d.reflections.push(r); save();
+  stopTimer(null);
   $("#reflect-panel").hidden = true; render();
   // The focused form just disappeared: put focus somewhere sensible and say what happened.
   $("#h-plans").focus();
@@ -220,7 +256,7 @@ function eraseAll() {
   saving = saving.then(() => localStorage.removeItem(KEY)); // also after any write still queued
   state = empty(); vkey = null; current = null;
   $("#invite-text").value = "";
-  $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true;
+  $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true; stopTimer(null);
   showApp();
   say("#protect-status", "data.erased");
   if (fromLock) $("#h-plan").focus();
@@ -287,7 +323,7 @@ $("#protect-remove").addEventListener("click", async () => {
 $("#lock-now").addEventListener("click", async () => {
   await saving;
   state = empty(); vkey = null; current = null;
-  $("#invite-text").value = ""; $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true;
+  $("#invite-text").value = ""; $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true; stopTimer(null);
   say("#protect-status", null);
   render();
   showLock();

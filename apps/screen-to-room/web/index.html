@@ -17,7 +17,7 @@
 <body>
   <header>
     <div class="top">
-      <h1><span data-i18n="app.name">Screen-to-Room</span> <span class="tag" data-i18n="app.tag">beta 0.3 preview</span></h1>
+      <h1><span data-i18n="app.name">Screen-to-Room</span> <span class="tag" data-i18n="app.tag">beta 0.4 preview</span></h1>
       <label class="lang"><span data-i18n="lang.label">Language</span>
         <select id="lang-select">
           <option value="en" lang="en">English</option>
@@ -94,6 +94,23 @@
       <form id="reflect-form" novalidate>
         <label><span data-i18n="reflect.noticed">What did you notice?</span> <textarea name="noticed" rows="2" maxlength="2000"></textarea></label>
         <label><span data-i18n="reflect.carry">Anything to carry forward?</span> <textarea name="carry" rows="2" maxlength="2000"></textarea></label>
+        <fieldset class="hands">
+          <legend data-i18n="hands.legend">What's in my hands (optional)</legend>
+          <p class="hint" data-i18n="hands.hint">Two questions to tell apart what happened to you and the next step that is yours.</p>
+          <label><span data-i18n="hands.outside">What happened that you couldn't control?</span> <textarea name="outside" rows="2" maxlength="2000"></textarea></label>
+          <label><span data-i18n="hands.mine">What's one small step that's yours?</span> <textarea name="mine" rows="2" maxlength="500"></textarea></label>
+        </fieldset>
+        <fieldset class="timer">
+          <legend data-i18n="timer.legend">Writing timer (optional)</legend>
+          <p class="hint" data-i18n="timer.hint">First write freely without fixing anything. When the time is up, reread and keep the one line that matters. Nothing about the timer is saved.</p>
+          <div class="row">
+            <button type="button" class="secondary" id="timer-10" data-i18n="timer.start10">Start 10 minutes</button>
+            <button type="button" class="secondary" id="timer-20" data-i18n="timer.start20">Start 20 minutes</button>
+            <button type="button" class="secondary" id="timer-stop" hidden data-i18n="timer.stop">Stop the timer</button>
+          </div>
+          <p class="timer-display" id="timer-display" role="timer" aria-live="off" aria-atomic="true"></p>
+          <p class="hint" id="timer-status" role="status"></p>
+        </fieldset>
         <label><span data-i18n="reflect.next">Next offline step (required)</span> <input name="next" maxlength="200" required data-i18n-placeholder="reflect.next_ph" placeholder="Suggest a walk next week"></label>
         <button type="submit" data-i18n="reflect.save">Save reflection</button>
         <p class="error" id="reflect-error" role="alert"></p>
