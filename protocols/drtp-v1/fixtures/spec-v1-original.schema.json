@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bouldertree.org/schemas/drtp-node.schema.json",
+  "title": "DRTP Autonomous Node Manifest (copied unchanged from the DRTP-v1 spec, for comparison only)",
+  "type": "object",
+  "required": ["node_id", "domain_lane", "privacy_policy", "screen_to_room_rule"],
+  "properties": {
+    "node_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "domain_lane": {
+      "type": "string",
+      "enum": ["personal_edge", "fellowship_service", "clinical_care_bridge", "open_research"]
+    },
+    "privacy_policy": {
+      "type": "object",
+      "required": ["raw_text_retention", "transient_contact_ttl_seconds", "dp_sigma"],
+      "properties": {
+        "raw_text_retention": { "const": "local_only_never_uploaded" },
+        "transient_contact_ttl_seconds": { "type": "integer", "minimum": 0, "maximum": 300 },
+        "dp_sigma": { "type": "number", "minimum": 1.0 }
+      }
+    },
+    "scoring_or_ranking_enabled": { "const": false },
+    "screen_to_room_rule": {
+      "type": "string",
+      "description": "Every digital interaction must terminate in a concrete offline action, human conversation, or zero-score self-reflection."
+    }
+  }
+}
