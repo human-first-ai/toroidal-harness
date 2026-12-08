@@ -34,19 +34,54 @@ export function inviteText(plan) {
   return lines.join("\n");
 }
 
+// RFC 5545 section 3.1: fold lines longer than 75 octets (CRLF + space), never splitting a character.
+export function fold(line) {
+  const enc = new TextEncoder();
+  const out = [];
+  let cur = "";
+  for (const ch of line) {
+    const limit = out.length ? 74 : 75;
+    if (enc.encode(cur + ch).length > limit) { out.push(cur); cur = ch; } else cur += ch;
+  }
+  out.push(cur);
+  return out.join("\r\n ");
+}
+
 const icsEscape = (s) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 const icsTime = (d) => d.toISOString().replace(/[-:]/g, "").slice(0, 15);
 
+// Local wall-clock time in this browser's time zone -> a Date (an instant).
+function localInstant(option) {
+  const [d, t] = option.split("T");
+  const [y, mo, da] = d.split("-").map(Number);
+  const [h, mi] = t.split(":").map(Number);
+  return new Date(y, mo - 1, da, h, mi);
+}
+
+// Times are written in UTC (...Z) so every calendar app reads the same instant.
 export function ics(plan, optionIndex = 0, now = new Date()) {
-  const start = parseLocal(plan.options[optionIndex]);
+  const start = localInstant(plan.options[optionIndex]);
   const end = new Date(start.getTime() + plan.duration_minutes * 60000);
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//human-first-ai//screen-to-room 0.1//EN",
     "BEGIN:VEVENT", `UID:${plan.id}-${optionIndex}@screen-to-room.invalid`,
-    `DTSTAMP:${icsTime(now)}Z`, `DTSTART:${icsTime(start)}`, `DTEND:${icsTime(end)}`,
+    `DTSTAMP:${icsTime(now)}Z`, `DTSTART:${icsTime(start)}Z`, `DTEND:${icsTime(end)}Z`,
     `SUMMARY:${icsEscape(plan.title)}`];
   if (plan.place) lines.push(`LOCATION:${icsEscape(plan.place)}`);
   lines.push("END:VEVENT", "END:VCALENDAR");
-  return lines.join("\r\n") + "\r\n";
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+// iOS Messages expects sms:NUMBER&body=...; Android and RFC 5724 use sms:NUMBER?body=...
+export function smsLink(digits, body, platform = "android") {
+  if (platform !== "ios" && platform !== "android") throw new Error("platform must be ios or android");
+  return `sms:${digits}${platform === "ios" ? "&" : "?"}body=${encodeURIComponent(body)}`;
+}
+
+// iPhone, iPod, iPad, and iPadOS (which reports as a Mac with touch).
+export function detectPlatform(userAgent = "", maxTouchPoints = 0) {
+  if (/iPhone|iPad|iPod/.test(userAgent)) return "ios";
+  if (/Macintosh/.test(userAgent) && maxTouchPoints > 1) return "ios";
+  return "android";
 }
 
 // One phone number, one hand-off, then purged (TTL 0). Never stored.
@@ -58,9 +93,9 @@ export class TransientContact {
     this.#digits = String(number).replace(/[^0-9+]/g, "");
   }
   get purged() { return this.#digits === null; }
-  handOff(body) {
+  handOff(body, platform = "android") {
     if (this.#digits === null) throw new Error("already handed off and purged");
-    const link = `sms:${this.#digits}?&body=${encodeURIComponent(body)}`;
+    const link = smsLink(this.#digits, body, platform);
     this.#digits = null;
     return link;
   }

@@ -63,7 +63,7 @@ def cmd_invite(args, store):
         number = getpass.getpass(prompt) if sys.stdin.isatty() else sys.stdin.readline()
         contact = invite.TransientContact(number.strip())
         number = None  # drop the local reference too
-        link = contact.hand_off(text)
+        link = contact.hand_off(text, args.platform)
         print(f"\nopen this on your phone to send: {link}")
         print(f"contact purged: {contact.purged}")
 
@@ -170,6 +170,8 @@ def build_parser():
     sp.add_argument("--ics")
     sp.add_argument("--option", type=int, default=0)
     sp.add_argument("--sms", action="store_true", help="read a phone number from stdin, build an sms: link, purge it")
+    sp.add_argument("--platform", choices=["android", "ios"], default="android",
+                    help="sms: link format for the phone that will open it (default: android)")
     sp.set_defaults(fn=cmd_invite)
     sp = sub.add_parser("done", help="mark a plan as happened (or not this time)")
     sp.add_argument("plan_id")

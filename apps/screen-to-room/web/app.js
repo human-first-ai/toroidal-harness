@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Contributor: Grok (Grokbot). Web UI for the Screen-to-Room alpha. localStorage only.
-import { inviteText, ics, humanTime, TransientContact, manifestErrors, planErrors, reflectionErrors, newId, STEP_WORDS } from "./core.mjs";
+import { inviteText, ics, humanTime, TransientContact, manifestErrors, planErrors, reflectionErrors, newId, STEP_WORDS, detectPlatform } from "./core.mjs";
 
 const KEY = "s2r.v1";
 const $ = (s) => document.querySelector(s);
@@ -119,7 +119,7 @@ $("#sms-form").addEventListener("submit", (ev) => {
   try { contact = new TransientContact(input.value); }
   catch (e) { $("#sms-status").textContent = e.message; return; }
   finally { input.value = ""; } // the field is cleared whatever happens
-  let link = contact.handOff($("#invite-text").value);
+  let link = contact.handOff($("#invite-text").value, detectPlatform(navigator.userAgent, navigator.maxTouchPoints));
   $("#sms-status").textContent = contact.purged ? "Opening your messages app. The number has been cleared." : "";
   window.__lastHandOff = { purged: contact.purged, scheme: link.split(":")[0] }; // for tests; no number
   // Hand the link to the OS with a temporary anchor, then drop every reference to it.
