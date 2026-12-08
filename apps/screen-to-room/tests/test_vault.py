@@ -31,7 +31,8 @@ class VaultTests(unittest.TestCase):
     def test_round_trip_and_fields(self):
         k = vault.new_key(PASS, FAST)
         env = vault.seal({"x": "café 🍝"}, k)
-        self.assertEqual(set(env), vault.KEYS)
+        self.assertEqual(set(env), vault.KEYS | {"check"})  # beta 0.5: key check
+        self.assertEqual(len(base64.b64decode(env["check"])), 28)
         self.assertEqual((env["format"], env["kdf"], env["cipher"]), ("s2r-envelope-1", "PBKDF2-HMAC-SHA256", "AES-256-GCM"))
         self.assertEqual(len(base64.b64decode(env["salt"])), 16)
         self.assertEqual(len(base64.b64decode(env["iv"])), 12)
@@ -193,7 +194,7 @@ try {{ await v.open({json.dumps(env)}, 'wrong passphrase'); }} catch (e) {{ wron
 console.log(JSON.stringify({{ data: r.data, wrong }}));""")
         res = json.loads(out)
         self.assertEqual(res["data"], payload)
-        self.assertEqual(res["wrong"], "wrong passphrase or damaged data")
+        self.assertEqual(res["wrong"], "wrong passphrase")  # beta 0.5: told apart from damage
 
     def test_python_store_file_opens_in_browser_code(self):
         with tempfile.TemporaryDirectory() as t:

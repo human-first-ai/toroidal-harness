@@ -40,10 +40,11 @@ def fmt(template, **values):
 STEP_WORDS = {k: strings("en")[f"step.{k}"] for k in ("in_person", "phone_call")}
 
 
-def human_time(option, lang="en", with_year=False):
+def human_time(option, lang="en", with_year=False, clock=None):
+    """`clock` ("12h" or "24h") overrides the language's usual clock (beta 0.5)."""
     S = strings(lang)
     t = dt.datetime.strptime(option, "%Y-%m-%dT%H:%M")
-    if S["time.clock"] == "24h":
+    if (clock or S["time.clock"]) == "24h":
         clock = f"{t.hour}:{t.minute:02d}"
     else:
         clock = f"{t.hour % 12 or 12}:{t.minute:02d} {S['time.am'] if t.hour < 12 else S['time.pm']}"
@@ -111,8 +112,34 @@ def zone_label(tz, options, lang="en"):
         if lab not in offs:
             offs.append(lab)
     offs = " / ".join(offs)
-    city = tz.split("/")[-1].replace("_", " ") if "/" in tz and not tz.startswith("Etc/") else ""
+    city = zone_city(tz, lang)
     return fmt(strings(lang)["time.zone"], city=city, offset=offs) if city else offs
+
+
+def zone_city(tz, lang="en"):
+    """The city part of an IANA zone, translated when the strings file names it (beta 0.5)."""
+    if "/" not in tz or tz.startswith("Etc/"):
+        return ""
+    seg = tz.split("/")[-1]
+    return strings(lang).get(f"city.{seg}") or seg.replace("_", " ")
+
+
+def happened_date(plan, now_ms=None):
+    """The date a plan happened, for its keepsake: the latest option already past, else the first (beta 0.5)."""
+    now_ms = int(dt.datetime.now(UTC).timestamp() * 1000) if now_ms is None else now_ms
+    tz = safe_zone(plan.get("tz"))
+    past = sorted(o for o in plan["options"] if zone_instant(o, tz) <= now_ms)
+    return (past[-1] if past else sorted(plan["options"])[0])[:10]
+
+
+def plan_key(p):
+    """What a share link carries, except names: the same key means the same shared plan (beta 0.5)."""
+    return json.dumps([p["title"], p["offline_step"], sorted(p["options"]), p["duration_minutes"], p.get("tz") or "",
+                       p.get("place") or ""], ensure_ascii=False, separators=(",", ":"))
+
+
+def has_duplicate_name(names):
+    return len({unicodedata.normalize("NFC", n).lower() for n in names}) != len(names)
 
 
 def file_slug(title):
@@ -130,10 +157,10 @@ def join_names(names, lang="en"):
 
 
 def parse_people(text):
-    return [p.strip() for p in re.split(r"[,;\n]", text or "") if p.strip()]
+    return [unicodedata.normalize("NFC", p.strip()) for p in re.split(r"[,;\n]", text or "") if p.strip()]
 
 
-def invite_text(plan, lang="en", tz=None):
+def invite_text(plan, lang="en", tz=None, clock=None):
     S = strings(lang)
     tz = tz or safe_zone(plan.get("tz"))
     people = plan.get("people") or []
@@ -141,19 +168,24 @@ def invite_text(plan, lang="en", tz=None):
     opts = plan["options"]
     one = len(opts) == 1
     lines = []
-    if people:
+    done = plan.get("status") == "happened"  # beta 0.5: a plain summary, not "Want to get together?"
+    if people and not done:
         lines.append(fmt(S["invite.hello"], names=join_names(people, lang)))
-    ask = "invite.ask_call" if plan["offline_step"] == "phone_call" else "invite.ask"
+    ask = "invite.recap" if done else "invite.ask_call" if plan["offline_step"] == "phone_call" else "invite.ask"
     lines.append(fmt(S[ask], title=plan["title"], step=S[f"step.{plan['offline_step']}"]))
+    if done and people:
+        lines.append(fmt(S["invite.recap_with"], names=join_names(people, lang)))
     if plan.get("place"):
         lines.append(fmt(S["invite.where"], place=plan["place"]))
     if one:
-        lines.append(fmt(S["invite.when"], time=human_time(opts[0], lang, True), minutes=plan["duration_minutes"]))
+        lines.append(fmt(S["invite.when"], time=human_time(opts[0], lang, True, clock), minutes=plan["duration_minutes"]))
     else:
         lines.append(fmt(S["invite.any_group" if group else "invite.any"], minutes=plan["duration_minutes"]))
-        lines += [f"  {i + 1}. {human_time(o, lang, True)}" for i, o in enumerate(opts)]
+        lines += [f"  {i + 1}. {human_time(o, lang, True, clock)}" for i, o in enumerate(opts)]
     lines.append(fmt(S["invite.zone"], zone=zone_label(tz, opts, lang)))
-    if one:
+    if done:
+        pass
+    elif one:
         lines.append(S["invite.reply_one_group" if group else "invite.reply_one"])
     else:
         lines.append(S["invite.reply_group" if group else "invite.reply"])
@@ -166,9 +198,9 @@ def _ics_escape(s):
 
 def fold(line):
     """RFC 5545 section 3.1: lines longer than 75 octets are folded with CRLF + one space,
-    never splitting a UTF-8 character."""
+    never splitting a UTF-8 character or (beta 0.5) an escape such as "\\,"."""
     out, cur = [], ""
-    for ch in line:
+    for ch in re.findall(r"\\.|.", line, re.S):
         limit = 75 if not out else 74  # continuation lines start with a space
         if len((cur + ch).encode("utf-8")) > limit:
             out.append(cur)

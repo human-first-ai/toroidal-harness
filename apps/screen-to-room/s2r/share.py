@@ -6,6 +6,7 @@
 #   Restoring previews first, then merges by id or replaces.
 import base64
 import json
+import os
 import re
 
 from . import vault
@@ -71,14 +72,45 @@ def fragment_to_plan(fragment):
     return shared
 
 
+# ---- locked share link (beta 0.5; mirrors lockFragment / unlockFragment in web/share.mjs) ----------
+LOCKED_PREFIX = "s1."
+MAX_LOCKED = 11000
+SHARE_AAD = b"screen-to-room share v1"
+
+
+def lock_fragment(fragment, passphrase, salt=None, iv=None):
+    if not str(fragment).startswith(PLAN_PREFIX):
+        raise ValueError("not a plan link")
+    salt, iv = salt or os.urandom(16), iv or os.urandom(12)
+    key = vault.derive_key(passphrase, salt, vault.DEFAULT_ITERATIONS)
+    ct = vault._aesgcm()(key.key).encrypt(iv, b64url_decode(fragment[len(PLAN_PREFIX):]), SHARE_AAD)
+    return LOCKED_PREFIX + b64url_encode(salt + iv + ct)
+
+
+def unlock_fragment(fragment, passphrase):
+    frag = str(fragment or "").split("#", 1)[-1]
+    if not frag.startswith(LOCKED_PREFIX) or len(frag) > MAX_LOCKED:
+        raise ValueError("not a locked link")
+    raw = b64url_decode(frag[len(LOCKED_PREFIX):])
+    if len(raw) < 28 + 16:
+        raise ValueError("not a locked link")
+    key = vault.derive_key(passphrase, raw[:16], vault.DEFAULT_ITERATIONS)
+    from cryptography.exceptions import InvalidTag
+    try:
+        pt = vault._aesgcm()(key.key).decrypt(raw[16:28], raw[28:], SHARE_AAD)
+    except InvalidTag as e:
+        raise vault.VaultError("wrong passphrase or damaged link") from e
+    return PLAN_PREFIX + b64url_encode(pt)
+
+
 # ---- backup file ------------------------------------------------------------------------------
 def backup_data(data):
     return {"version": 1, "plans": data["plans"], "reflections": data["reflections"],
             "keepsakes": data.get("keepsakes", [])}
 
 
-def backup_file_name(iso_date):
-    return f"backup-{iso_date}.json"
+def backup_file_name(iso_date, word="backup"):
+    return f"{word}-{iso_date}.json"
 
 
 def check_backup(data):

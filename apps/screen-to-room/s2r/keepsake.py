@@ -13,17 +13,21 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from .records import KEEPSAKE_V, errors
 from .share import b64url_decode, b64url_encode, pack_json, unpack_json
 
+# Beta 0.5 (privacy): no count of people in links or signatures (v2), one key per keepsake; v1 is still read.
 ASK_PREFIX, REPLY_PREFIX = "k1.", "k2."
 
 
 def keepsake_for(plan, keepsake_id, date):
-    return {"id": keepsake_id, "plan_id": plan["id"], "date": date, "title": plan["title"],
-            "kind": plan["offline_step"], "threads": min(7, len(plan.get("people") or []) + 1)}
+    return {"id": keepsake_id, "plan_id": plan["id"], "date": date, "title": plan["title"], "kind": plan["offline_step"]}
 
 
-def keepsake_message(k):
-    return b"screen-to-room keepsake v1\n" + json.dumps(
-        [k["id"], k["title"], k["date"], k["kind"], k["threads"]], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+def keepsake_message(k, version=2):
+    if version == 1:
+        fields = [k["id"], k["title"], k["date"], k["kind"], k["threads"]]
+    else:
+        fields = [k["id"], k["title"], k["date"], k["kind"]]
+    return f"screen-to-room keepsake v{version}\n".encode() + json.dumps(
+        fields, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def new_device_key():
@@ -46,21 +50,31 @@ def verify(k, sig):
         raw = b64url_decode(sig["sig"])
         if len(raw) != 64:
             return False
-        key.verify(encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")),
-                   keepsake_message(k), ec.ECDSA(hashes.SHA256()))
-        return True
-    except (InvalidSignature, ValueError, KeyError, TypeError):
+        der = encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
+    except (ValueError, KeyError, TypeError):
         return False
+    for version in (2, 1):
+        if version == 1 and not isinstance(k.get("threads"), int):
+            continue
+        try:
+            key.verify(der, keepsake_message(k, version), ec.ECDSA(hashes.SHA256()))
+            return True
+        except (InvalidSignature, ValueError, KeyError, TypeError):
+            pass
+    return False
 
 
 def _sig_ok(sig):
     return not errors(KEEPSAKE_V, {"id": "000000000000", "date": "2000-01-01", "title": "x", "kind": "in_person",
-                                   "threads": 1, "sigs": [sig]})
+                                   "sigs": [sig]})
 
 
-def ask_fragment(k, sig):
-    return ASK_PREFIX + pack_json({"v": 1, "id": k["id"], "t": k["title"], "d": k["date"], "k": k["kind"],
-                                   "n": k["threads"], "pub": sig["pub"], "sig": sig["sig"]})
+def ask_fragment(k, sig, legacy=False):
+    if legacy:
+        return ASK_PREFIX + pack_json({"v": 1, "id": k["id"], "t": k["title"], "d": k["date"], "k": k["kind"],
+                                       "n": k["threads"], "pub": sig["pub"], "sig": sig["sig"]})
+    return ASK_PREFIX + pack_json({"v": 2, "id": k["id"], "t": k["title"], "d": k["date"], "k": k["kind"],
+                                   "pub": sig["pub"], "sig": sig["sig"]})
 
 
 def fragment_to_ask(fragment):
@@ -68,9 +82,13 @@ def fragment_to_ask(fragment):
     if not frag.startswith(ASK_PREFIX) or len(frag) > 4000:
         raise ValueError("not a co-sign link")
     o = unpack_json(frag[len(ASK_PREFIX):])
-    if o.get("v") != 1 or sorted(o) != ["d", "id", "k", "n", "pub", "sig", "t", "v"]:
+    keys = sorted(o)
+    if not ((o.get("v") == 2 and keys == ["d", "id", "k", "pub", "sig", "t", "v"])
+            or (o.get("v") == 1 and keys == ["d", "id", "k", "n", "pub", "sig", "t", "v"])):
         raise ValueError("unknown co-sign link")
-    k = {"id": o["id"], "date": o["d"], "title": o["t"], "kind": o["k"], "threads": o["n"]}
+    k = {"id": o["id"], "date": o["d"], "title": o["t"], "kind": o["k"]}
+    if o["v"] == 1:
+        k["threads"] = o["n"]
     sig = {"pub": o["pub"], "sig": o["sig"]}
     if errors(KEEPSAKE_V, k) or not _sig_ok(sig):
         raise ValueError("bad co-sign link")
@@ -89,6 +107,6 @@ def fragment_to_reply(fragment):
     if o.get("v") != 1 or sorted(o) != ["id", "pub", "sig", "v"]:
         raise ValueError("unknown reply link")
     sig = {"pub": o["pub"], "sig": o["sig"]}
-    if not _sig_ok(sig) or errors(KEEPSAKE_V, {"id": o["id"], "date": "2000-01-01", "title": "x", "kind": "in_person", "threads": 1}):
+    if not _sig_ok(sig) or errors(KEEPSAKE_V, {"id": o["id"], "date": "2000-01-01", "title": "x", "kind": "in_person"}):
         raise ValueError("bad reply link")
     return o["id"], sig

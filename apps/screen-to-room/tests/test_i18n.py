@@ -94,7 +94,7 @@ class NoHardCodedTextTests(unittest.TestCase):
     def test_every_visible_text_node_is_keyed_and_matches_english(self):
         unkeyed = []
         for tag, a, text in self.page.texts:
-            if tag == "option":  # language names are written in their own language on purpose
+            if tag == "option" and not a.get("data-i18n"):  # language names are written in their own language on purpose
                 self.assertIn(text, ("English", "Español"))
                 continue
             key = a.get("data-i18n")

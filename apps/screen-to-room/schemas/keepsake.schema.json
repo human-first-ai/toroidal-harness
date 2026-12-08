@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:human-first-ai:screen-to-room:keepsake",
   "title": "Screen-to-Room woven-thread keepsake (stored on this device only)",
-  "description": "SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). Beta 0.4. Made when a plan is marked as happened. The picture is drawn from these fields; nothing here is counted, scored or ranked. Optional co-signatures are ECDSA P-256 over the shared fields (never the note): pub is the raw public key, sig the raw r||s signature, both base64url.",
+  "description": "SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). Beta 0.4; beta 0.5 makes threads optional (older records only: it is no longer drawn, shared or signed). Made when a plan is marked as happened. The picture is drawn from these fields; nothing here is counted, scored or ranked. Optional co-signatures are ECDSA P-256 over the shared fields (never the note): pub is the raw public key, sig the raw r||s signature, both base64url.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "date", "title", "kind", "threads"],
+  "required": ["id", "date", "title", "kind"],
   "properties": {
     "id": { "type": "string", "pattern": "^[a-f0-9]{12}$" },
     "plan_id": { "type": "string", "pattern": "^[a-f0-9]{12}$" },

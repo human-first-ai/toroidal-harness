@@ -119,9 +119,10 @@ class Store:
 
     def set_status(self, plan_id, status, today=None):
         """Beta 0.4: "happened" also weaves a keepsake for the plan (once); going back to "planned"
-        (undo) removes that keepsake again."""
+        (undo) removes that keepsake again. Beta 0.5: the keepsake carries the plan's date (the latest
+        option already past), not the day it was marked; `today` overrides it."""
         from . import keepsake
-        import datetime as dt
+        from .invite import happened_date
         data = self.load()
         for p in data["plans"]:
             if p["id"] == plan_id:
@@ -129,7 +130,7 @@ class Store:
                 ks = [k for k in data.get("keepsakes", []) if k.get("plan_id") != plan_id]
                 mine = [k for k in data.get("keepsakes", []) if k.get("plan_id") == plan_id]
                 if status == "happened":
-                    ks += mine or [keepsake.keepsake_for(p, new_id(), today or dt.date.today().isoformat())]
+                    ks += mine or [keepsake.keepsake_for(p, new_id(), today or happened_date(p))]
                 if ks or "keepsakes" in data:
                     data["keepsakes"] = ks
                 self.save(data)

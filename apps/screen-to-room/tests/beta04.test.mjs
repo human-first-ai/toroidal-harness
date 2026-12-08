@@ -85,11 +85,11 @@ test("backups: checked strictly, previewed, merged by id without overwriting", (
 
 test("keepsakes: woven the same way every time, signed and checked", async () => {
   const k = keepsakeFor(PLAN, "0a1b2c3d4e5f", "2026-12-18");
-  assert.equal(k.threads, 3);
+  assert.equal(k.threads, undefined); // beta 0.5: no people count in keepsakes
   assert.deepEqual(keepsakeErrors(k), []);
   assert.deepEqual(weave(k), weave({ ...k }));
   assert.notDeepEqual(weave(k), weave({ ...k, id: "ffffffffffff" }));
-  assert.equal(keepsakeFor({ ...PLAN, people: ["a", "b", "c", "d", "e", "f"] }, "0a1b2c3d4e5f", "2026-12-18").threads, 7);
+  assert.deepEqual(weave(keepsakeFor({ ...PLAN, people: ["a", "b", "c", "d", "e", "f"] }, "0a1b2c3d4e5f", "2026-12-18")), weave(k), "the art says nothing about how many came");
   const d = await newDeviceKey();
   const s = await signKeepsake(k, d);
   assert.ok(await verifySig(k, s));

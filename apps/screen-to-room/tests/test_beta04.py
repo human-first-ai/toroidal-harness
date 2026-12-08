@@ -212,13 +212,13 @@ class ParityTests(unittest.TestCase):
         self.assertFalse(keepsake.verify(dict(KS, title="changed"), js["s"]))
         self.assertFalse(keepsake.verify(dict(KS, note="the note is not signed"), dict(js["s"], sig=js["s"]["sig"][:-2] + "AA")))
         self.assertEqual(js["ask"], keepsake.ask_fragment(KS, js["s"]))  # same bytes from both sides
-        self.assertEqual(keepsake.fragment_to_ask(js["ask"]), ({k: KS[k] for k in ("id", "date", "title", "kind", "threads")}, js["s"]))
+        self.assertEqual(keepsake.fragment_to_ask(js["ask"]), ({k: KS[k] for k in ("id", "date", "title", "kind")}, js["s"]))  # beta 0.5: no count
         priv = keepsake.new_device_key()
         py = keepsake.sign(KS, priv)
         reply = keepsake.reply_fragment(KS["id"], py)
         got = node("import {verifySig, fragmentToReply, replyFragment} from './keepsake.mjs';"
                    f"const k = {json.dumps(KS)}; const s = {json.dumps(py)};"
-                   f"console.log(JSON.stringify([await verifySig(k, s), await verifySig({{...k, threads: 4}}, s), fragmentToReply({json.dumps(reply)}), replyFragment(k.id, s)]))")
+                   f"console.log(JSON.stringify([await verifySig(k, s), await verifySig({{...k, title: 'changed'}}, s), fragmentToReply({json.dumps(reply)}), replyFragment(k.id, s)]))")
         self.assertEqual(got, [True, False, {"id": KS["id"], "sig": py}, reply])
 
     def test_keepsake_art_is_deterministic_and_varies(self):
@@ -248,8 +248,9 @@ class StoreAndCliTests(unittest.TestCase):
         s.set_status(PLAN["id"], "happened", today="2026-12-12")
         ks = s.load()["keepsakes"]
         self.assertEqual(len(ks), 1)
-        self.assertEqual({k: ks[0][k] for k in ("plan_id", "date", "title", "kind", "threads")},
-                         {"plan_id": PLAN["id"], "date": "2026-12-12", "title": PLAN["title"], "kind": "in_person", "threads": 3})
+        self.assertEqual({k: ks[0][k] for k in ("plan_id", "date", "title", "kind")},
+                         {"plan_id": PLAN["id"], "date": "2026-12-12", "title": PLAN["title"], "kind": "in_person"})
+        self.assertNotIn("threads", ks[0])  # beta 0.5: no people count
         s.set_status(PLAN["id"], "happened")
         self.assertEqual(len(s.load()["keepsakes"]), 1)  # once per plan
         s.set_status(PLAN["id"], "planned")
@@ -274,7 +275,7 @@ class StoreAndCliTests(unittest.TestCase):
         self.assertNotIn("people", share.fragment_to_plan(link))
         self.assertIn("no names", r.stdout)
         r = self.run_cli(["open-link", link])
-        self.assertIn("nothing saved", r.stdout)
+        self.assertIn("already in your plans", r.stdout)  # beta 0.5: the sender's own plan is recognised
         self.assertIn("Time zone: Madrid (UTC+1)", r.stdout)
         self.assertEqual(self.run_cli(["done", pid]).returncode, 0)
         self.assertEqual(len(json.loads((self.d / "data" / "store.json").read_text())["keepsakes"]), 1)
@@ -287,10 +288,11 @@ class StoreAndCliTests(unittest.TestCase):
         r = self.run_cli(["done", pid, "--undo"])
         self.assertEqual(json.loads((self.d / "data" / "store.json").read_text())["keepsakes"], [])
         r = self.run_cli(["restore", str(out)], {"S2R_BACKUP_PASSPHRASE": "backup passphrase"})
-        self.assertIn("1 keepsakes (1 new here)", r.stdout)
+        self.assertIn("backup holds: plans, keepsakes; some of it is not here yet", r.stdout)  # beta 0.5: no counts
+        self.assertNotRegex(r.stdout, r"\d")
         self.assertIn("nothing changed", r.stdout)
         r = self.run_cli(["restore", str(out), "--yes"], {"S2R_BACKUP_PASSPHRASE": "backup passphrase"})
-        self.assertIn("merged: 1 new records", r.stdout)
+        self.assertIn("merged: what was new was added", r.stdout)
         r = self.run_cli(["restore", str(out), "--yes"], {"S2R_BACKUP_PASSPHRASE": "wrong passphrase!"})
         self.assertEqual(r.returncode, 2)
         r = self.run_cli(["open-link", link, "--save"])
