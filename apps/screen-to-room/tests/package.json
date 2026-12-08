@@ -1,0 +1,9 @@
+{
+  "name": "screen-to-room-tests",
+  "private": true,
+  "description": "Test-only dependencies for Screen-to-Room. Nothing here is shipped to users.",
+  "license": "MIT",
+  "devDependencies": {
+    "axe-core": "4.14.1"
+  }
+}
