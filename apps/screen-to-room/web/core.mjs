@@ -230,10 +230,11 @@ export function planErrors(p) {
 export function reflectionErrors(r) {
   const e = [];
   for (const k of ["id", "plan_id", "date", "noticed", "next_offline_step"]) if (!(k in r)) e.push(`'${k}' is required`);
-  for (const k of only(r, ["id", "plan_id", "date", "noticed", "carry_forward", "next_offline_step"])) e.push(`unknown field '${k}'`);
+  for (const k of only(r, ["id", "plan_id", "date", "noticed", "carry_forward", "outside_control", "in_my_hands", "next_offline_step"])) e.push(`unknown field '${k}'`);
   if ("next_offline_step" in r && !(typeof r.next_offline_step === "string" && r.next_offline_step.trim().length >= 1 && r.next_offline_step.length <= 200))
     e.push("next_offline_step: required, 1-200 characters");
-  for (const k of ["noticed", "carry_forward"]) if (k in r && !(typeof r[k] === "string" && r[k].length <= 2000)) e.push(`${k}: up to 2000 characters`);
+  for (const k of ["noticed", "carry_forward", "outside_control"]) if (k in r && !(typeof r[k] === "string" && r[k].length <= 2000)) e.push(`${k}: up to 2000 characters`);
+  if ("in_my_hands" in r && !(typeof r.in_my_hands === "string" && r.in_my_hands.length <= 500)) e.push("in_my_hands: up to 500 characters");
   if ("id" in r && !/^[a-f0-9]{12}$/.test(r.id)) e.push("id: bad format");
   if ("plan_id" in r && !/^[a-f0-9]{12}$/.test(r.plan_id)) e.push("plan_id: bad format");
   if ("date" in r && !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) e.push("date: YYYY-MM-DD");

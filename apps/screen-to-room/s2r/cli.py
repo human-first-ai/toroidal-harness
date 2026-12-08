@@ -101,6 +101,10 @@ def cmd_reflect(args, store):
          "next_offline_step": args.next}
     if args.carry:
         r["carry_forward"] = args.carry
+    if args.outside:
+        r["outside_control"] = args.outside
+    if args.mine:
+        r["in_my_hands"] = args.mine
     store.add_reflection(r)
     print(f"reflection saved on this device. Next offline step: {r['next_offline_step']}")
 
@@ -210,6 +214,8 @@ def build_parser():
     sp.add_argument("--next", required=True)
     sp.add_argument("--noticed")
     sp.add_argument("--carry")
+    sp.add_argument("--outside", help="optional: what happened that you couldn't control?")
+    sp.add_argument("--mine", help="optional: what's one small step that's yours? (up to 500 characters)")
     sp.set_defaults(fn=cmd_reflect)
     sp = sub.add_parser("export-patterns", help="write a clipped, noised structural pattern to a local file")
     sp.add_argument("--out")
