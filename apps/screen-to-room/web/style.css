@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). */
+:root { --slate: #1E242B; --amber: #D9A05B; --cream: #F4EFE6; --ink: #1E242B; --muted: #5a6470; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--cream); color: var(--ink); }
+header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 1rem; }
+header { padding-top: 1.5rem; }
+h1 { margin: 0; font-size: 1.8rem; }
+.tag { font-size: .8rem; background: var(--slate); color: var(--cream); padding: .1rem .5rem; border-radius: 1rem; vertical-align: middle; }
+.lede { font-size: 1.1rem; margin: .3rem 0; }
+.privacy { border-left: 4px solid var(--amber); padding: .4rem .7rem; background: #fff8ec; }
+section { background: #fff; border-radius: .7rem; padding: 1rem 1.2rem; margin: 1rem 0; box-shadow: 0 1px 3px rgba(30,36,43,.12); }
+h2 { margin-top: 0; font-size: 1.2rem; }
+label { display: block; margin: .5rem 0; font-weight: 600; }
+label.inline { display: inline-block; margin-right: 1rem; font-weight: 400; }
+input, textarea { display: block; width: 100%; margin-top: .2rem; padding: .5rem; font: inherit; border: 1px solid #b9b2a6; border-radius: .4rem; background: #fffdf9; }
+label.inline input { display: inline; width: auto; }
+fieldset { border: 1px solid #ddd5c8; border-radius: .4rem; }
+.times { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 .8rem; }
+button { font: inherit; padding: .5rem 1rem; border: 0; border-radius: .4rem; background: var(--slate); color: var(--cream); cursor: pointer; margin: .3rem .3rem .3rem 0; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+button.secondary { background: #e9e2d6; color: var(--ink); }
+button.danger { background: #7a2e22; }
+.row { display: flex; flex-wrap: wrap; }
+.hint { color: var(--muted); margin: .3rem 0; }
+.error { color: #8a2a1c; font-weight: 600; min-height: 1em; }
+#plans { list-style: none; padding: 0; margin: 0; }
+#plans li { border-top: 1px solid #eee6da; padding: .6rem 0; }
+#plans .title { font-weight: 700; }
+#plans .meta { color: var(--muted); font-size: .95rem; }
+footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+@media (max-width: 480px) { h1 { font-size: 1.4rem; } section { padding: .8rem; } }

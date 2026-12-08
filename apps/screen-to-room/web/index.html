@@ -1,0 +1,88 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+  <title>Screen-to-Room (alpha)</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Screen-to-Room <span class="tag">alpha 0.1</span></h1>
+    <p class="lede">Let the software handle the logistics. Spend the time with the person.</p>
+    <p class="privacy" id="node-status" role="status">Checking this device's rules…</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="h-plan">
+      <h2 id="h-plan">1. Plan something offline</h2>
+      <form id="plan-form" novalidate>
+        <label>What is it? <input name="title" maxlength="120" required placeholder="Coffee and a walk"></label>
+        <fieldset>
+          <legend>How will you meet?</legend>
+          <label class="inline"><input type="radio" name="kind" value="in_person" checked> In person</label>
+          <label class="inline"><input type="radio" name="kind" value="phone_call"> Phone call</label>
+        </fieldset>
+        <label>Where (optional) <input name="place" maxlength="120" placeholder="The park by the library"></label>
+        <div class="times">
+          <label>Time option 1 <input type="datetime-local" name="when1" required></label>
+          <label>Time option 2 (optional) <input type="datetime-local" name="when2"></label>
+          <label>Time option 3 (optional) <input type="datetime-local" name="when3"></label>
+        </div>
+        <label>How long (minutes) <input type="number" name="minutes" min="15" max="480" step="15" value="60"></label>
+        <button type="submit">Save plan</button>
+        <p class="error" id="plan-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section aria-labelledby="h-plans">
+      <h2 id="h-plans">2. Your plans</h2>
+      <p class="hint">Stored only in this browser. No counts, streaks or scores.</p>
+      <ul id="plans"></ul>
+    </section>
+
+    <section id="invite-panel" aria-labelledby="h-invite" hidden>
+      <h2 id="h-invite">3. Invite</h2>
+      <textarea id="invite-text" rows="7" readonly aria-label="Invite text"></textarea>
+      <div class="row">
+        <button type="button" id="copy-invite">Copy text</button>
+        <button type="button" id="download-ics">Download calendar file</button>
+      </div>
+      <form id="sms-form" novalidate>
+        <label>Send by text (the number is used once, then cleared; it is never saved)
+          <input name="phone" type="tel" autocomplete="off" placeholder="555-0123"></label>
+        <button type="submit">Open in messages</button>
+        <p class="hint" id="sms-status" role="status"></p>
+      </form>
+    </section>
+
+    <section id="reflect-panel" aria-labelledby="h-reflect" hidden>
+      <h2 id="h-reflect">4. Afterwards (optional)</h2>
+      <p class="hint">No ratings. Just words, and one next step away from the screen.</p>
+      <form id="reflect-form" novalidate>
+        <label>What did you notice? <textarea name="noticed" rows="2" maxlength="2000"></textarea></label>
+        <label>Anything to carry forward? <textarea name="carry" rows="2" maxlength="2000"></textarea></label>
+        <label>Next offline step (required) <input name="next" maxlength="200" required placeholder="Suggest a walk next week"></label>
+        <button type="submit">Save reflection</button>
+        <p class="error" id="reflect-error" role="alert"></p>
+      </form>
+    </section>
+
+    <section aria-labelledby="h-data">
+      <h2 id="h-data">Your data</h2>
+      <p class="hint">Everything lives in this browser's local storage. Nothing is sent anywhere.</p>
+      <div class="row">
+        <button type="button" id="load-sample">Load sample plans</button>
+        <button type="button" id="wipe" class="danger">Erase everything on this device</button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p>Open-source alpha. Code MIT, text CC-BY-4.0. Contributor: Grok (Grokbot). This tool does not score, rank or label people.</p>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
