@@ -4,6 +4,7 @@
 # that every number is purged, that names are encrypted at rest when the lock is on, and that
 # "Erase everything" removes groups too. Real phones are not tested here [VERIFY].
 # Run: python3 apps/screen-to-room/tests/group_browser_test.py  (needs `cryptography`). Exits 1 on failure.
+import base64
 import json
 import pathlib
 import sys
@@ -85,10 +86,11 @@ with sync_playwright() as p:
 
         # Cap and name rules: nothing is saved when they fail.
         plan(pg, "Too many", "A1, B1, C1, D1, E1, F1, G1")
-        err7 = pg.inner_text("#plan-error")
+        err7 = pg.inner_text("#err-people")  # beta 0.4: one specific message under the field
         plan(pg, "Number as a name", "555-0101")
-        err_num = pg.inner_text("#plan-error")
-        ok(f"{name}_cap_6_names_and_no_numbers_as_names", "up to 6 different names" in err7 and "no phone numbers" in err_num
+        err_num = pg.inner_text("#err-people")
+        ok(f"{name}_cap_6_names_and_no_numbers_as_names", "Up to 6 names" in err7 and "cannot include phone numbers" in err_num
+           and pg.evaluate("document.activeElement.name") == "people"
            and plans_count(pg) == 0 and pg.evaluate("localStorage.getItem('s2r.v1')") is None, [err7, err_num])
 
         # Six is allowed.
@@ -102,7 +104,7 @@ with sync_playwright() as p:
         pg.evaluate("window.__saved()")
         body = pg.input_value("#invite-text")
         ok(f"{name}_group_invite_text", body.startswith("Hi Ana, Ben 🌻 and Cara!\nWant to get together? Dinner at ours, in person.")
-           and body.endswith("Reply with what works for each of you."), body)
+           and body.endswith("\nTime zone: Chicago (UTC-6)\nLet me know if that works for each of you."), body)
         ok(f"{name}_list_shows_people", "with Ana, Ben 🌻 and Cara" in pg.inner_text("#plans li:last-child"))
         pg.screenshot(path=str(SHOT / f"s2r_{name}_group_invite.png"), full_page=True)
 
@@ -137,7 +139,11 @@ with sync_playwright() as p:
         st = stored(pg)
         env = json.loads(pg.evaluate("localStorage.getItem('s2r.v1')"))
         data, _ = vault.open_envelope(env, PASS)
-        ok(f"{name}_names_encrypted_at_rest", not any(x in st for x in ("Ana", "Ben", "Cara", "🌻", "Dinner"))
+        # Base64 ciphertext can contain "Ana" or "Ben" by chance, so search the decoded bytes, and the
+        # rest of what is stored with the ciphertext taken out (beta 0.4 fix for an intermittent failure).
+        ct = base64.b64decode(env["ciphertext"])
+        outside = st.replace(env["ciphertext"], "")
+        ok(f"{name}_names_encrypted_at_rest", not any(x in outside or x.encode() in ct for x in ("Ana", "Ben", "Cara", "🌻", "Dinner"))
            and data["plans"][-1]["people"] == NAMES and "555" not in json.dumps(data))
         pg.reload()
         pg.wait_for_selector("#lock-panel:not([hidden])")

@@ -58,14 +58,14 @@ class StringTests(unittest.TestCase):
         en = json.loads((APP / "web/i18n/en.json").read_text(encoding="utf-8"))
         es = json.loads((APP / "web/i18n/es.json").read_text(encoding="utf-8"))
         keys = [k for k in en if k.startswith(("hands.", "timer."))]
-        self.assertEqual(len(keys), 13)
+        self.assertEqual(len(keys), 19)  # beta 0.4 adds pause, resume and the coarse announcements
         for k in keys:
             self.assertIn(k, es)
             self.assertNotEqual(en[k], es[k], k)
         self.assertEqual(en["hands.outside"], "What happened that you couldn't control?")
         self.assertEqual(en["hands.mine"], "What's one small step that's yours?")
         self.assertIn("[VERIFY]", es["_meta"]["status"])
-        for k in ("timer.left", "timer.started"):
+        for k in ("timer.left", "timer.started", "timer.paused"):
             self.assertEqual(sorted(__import__("re").findall(r"\{(\w+)\}", en[k])),
                              sorted(__import__("re").findall(r"\{(\w+)\}", es[k])))
 

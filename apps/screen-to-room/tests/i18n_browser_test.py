@@ -206,7 +206,7 @@ with sync_playwright() as p:
     make_group_plan(pg)
     text = pg.input_value("#invite-text")
     ok("es_group_invite_text", text.startswith("¡Hola, Ana, Beto y Cata!\n¿Nos vemos? Cena con amigos, en persona.")
-       and "¿Les viene bien alguna" in text and "vie 18 dic, 18:30" in text, text)
+       and "¿Les viene bien alguna" in text and "vie 18 dic 2026, 18:30" in text and "\nZona horaria: Chicago (UTC-6)\n" in text, text)
     layout(pg, "group_invite", lay)
     pg.screenshot(path=str(SHOT / "s2r_es_320_group_invite.png"), full_page=True)
     pg.fill("input[name=pass1]", PASS)
@@ -271,7 +271,9 @@ with sync_playwright() as p:
        and pg.evaluate("localStorage.getItem('s2r.lang')") == "es")
     pg.click("#wipe")
     pg.evaluate("window.__saved()")
-    ok("erase_clears_everything_including_language", pg.evaluate("localStorage.length") == 0
+    # Beta 0.4 (L3): erase keeps only the language choice, a preference with nothing personal in it.
+    ok("erase_clears_everything_but_keeps_language", pg.evaluate("Object.keys(localStorage)") == ["s2r.lang"]
+       and pg.evaluate("document.documentElement.lang") == "es"
        and "Todavía no hay planes." in pg.inner_text("#plans"))
     ctx.close()
     b.close()

@@ -54,13 +54,15 @@ with sync_playwright() as p:
     pg.click("#plan-form button[type=submit]")
     ok("plan_saved", pg.locator("#plans li").count() == 3)
     text = pg.input_value("#invite-text")
-    ok("invite_text_built", "Dinner at our place, in person." in text and "1. Fri Dec 18, 6:30 PM" in text, text)
+    ok("invite_text_built", "Dinner at our place, in person." in text and "1. Fri Dec 18, 2026, 6:30 PM" in text
+       and "\nTime zone: Chicago (UTC-6)\n" in text, text)
     pg.screenshot(path=str(SHOT / "s2r_invite.png"), full_page=True)
 
     with pg.expect_download() as dl:
         pg.click("#download-ics")
     ics = pathlib.Path(dl.value.path()).read_text()
-    ok("calendar_file_downloaded", "DTSTART:20261219T003000Z" in ics and "ATTENDEE" not in ics)
+    ok("calendar_file_downloaded", "DTSTART;TZID=America/Chicago:20261218T183000" in ics and "TZID:America/Chicago" in ics
+       and "ATTENDEE" not in ics, ics)
 
     pg.fill("input[name=phone]", "555-0123")
     pg.click("#sms-form button[type=submit]")

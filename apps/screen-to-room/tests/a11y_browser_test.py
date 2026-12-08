@@ -186,8 +186,10 @@ def tree_checks(pg, cdp):
     live = pg.evaluate("""() => ({ status: [...document.querySelectorAll('[role=status]')].map(e => e.id),
                                    alert: [...document.querySelectorAll('[role=alert]')].map(e => e.id) })""")
     ok("sr_live_regions_for_status_and_errors",
-       {"node-status", "sms-status", "protect-status", "plans-status"} <= set(live["status"])
-       and {"plan-error", "reflect-error", "unlock-error", "protect-error"} <= set(live["alert"]), live)
+       {"sms-status", "protect-status", "plans-status", "share-status", "link-status", "backup-status", "keepsake-status"} <= set(live["status"])
+       and {"plan-error", "reflect-error", "unlock-error", "protect-error"} <= set(live["alert"])
+       # beta 0.4 (L4): the two notices shown on every page load are not read out each time
+       and not {"node-status", "offline-status"} & set(live["status"]), live)
     ok("sr_page_language_set", pg.evaluate("document.documentElement.lang") == "en")
 
 
