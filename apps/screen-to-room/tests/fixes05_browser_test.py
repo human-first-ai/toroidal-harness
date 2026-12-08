@@ -314,6 +314,14 @@ with sync_playwright() as p:
           return { right: r.right, vw: innerWidth, sw: i.scrollWidth, cw: i.clientWidth, page: document.documentElement.scrollWidth,
                    preview: pv.textContent, pvClip: pv.scrollWidth > pv.clientWidth }; }""")
         ok(f"{lang}_195_date_field_fits", m["right"] <= m["vw"] and m["page"] <= m["vw"] and m["sw"] <= m["cw"], m)
+        # The native control hides its own overflow, so measure the shown text in the input's own font:
+        # the date, the time and the picker icon (about 18 px) must fit inside the content box.
+        t = pg.evaluate("""() => { const i = document.querySelector('input[name=when1]'), cs = getComputedStyle(i);
+          const s = document.createElement('span'); s.style.font = cs.font; s.style.letterSpacing = cs.letterSpacing;
+          s.style.whiteSpace = 'pre'; s.textContent = '12/18/2026, 06:30 PM'; document.body.appendChild(s);
+          const tw = s.getBoundingClientRect().width; s.remove();
+          return { tw, box: i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) }; }""")
+        ok(f"{lang}_195_date_text_not_cut", t["tw"] + 18 <= t["box"], t)
         want = "Fri Dec 18, 2026, 6:30 PM" if lang == "en" else "vie 18 dic 2026, 18:30"
         ok(f"{lang}_195_written_out_time_visible", m["preview"] == want and not m["pvClip"], m["preview"])
         pg.screenshot(path=str(SHOT / f"s2r_v05_{lang}_195_date_field.png"), full_page=False, clip={"x": 0, "y": 0, "width": 195, "height": 700})
