@@ -264,5 +264,18 @@ function start() {
   else { state = clean(raw); showApp(); }
 }
 
+// Offline support (beta 0.2): cache the app so it opens with no connection. Data stays in localStorage.
+async function registerOffline() {
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    $("#offline-status").textContent = "Saved for offline use: this page also opens without a connection.";
+  } catch {
+    $("#offline-status").textContent = "";
+  }
+}
+
 start();
 checkNode();
+registerOffline();

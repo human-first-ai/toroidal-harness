@@ -4,9 +4,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+  <meta name="theme-color" content="#1E242B">
   <title>Screen-to-Room (beta preview)</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,6 +17,7 @@
     <h1>Screen-to-Room <span class="tag">beta 0.2 preview</span></h1>
     <p class="lede">Let the software handle the logistics. Spend the time with the person.</p>
     <p class="privacy" id="node-status" role="status">Checking this device's rules…</p>
+    <p class="hint" id="offline-status" role="status"></p>
   </header>
 
   <main id="main">
