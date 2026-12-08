@@ -2,7 +2,7 @@
 
 <!-- Text: CC-BY-4.0. Contributor: Grok (Grokbot). -->
 
-Status: beta 0.2 (M1 to M3, M6 design) is merged on `main`. Beta 0.3 (M4 and M5) is **in progress** on branch `beta-v0.3`, waiting for maintainer review. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
+Status: beta 0.2 (M1 to M3, M6 design) is merged on `main`. Beta 0.3 (M4 and M5) is **in review** in pull request #6 (branch `beta-v0.3`). A beta 0.4 pass (DRTP drift tests and the "what's in my hands" reflection, below) is stacked on it in branch `beta-v0.4-pass` and depends on #6. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
 
 The alpha's rules stay the same: no accounts, no scores, rankings or streaks, nothing sent anywhere by the app, and phone numbers kept for 0 seconds.
 
@@ -92,6 +92,20 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Tests (all in CI): schema cap and contact guard (with the same results in Python and JavaScript), the hand-off cap, purge and link formats on both platforms, Spanish group invites, names encrypted at rest and removed by erase, and the pattern export containing no names. These run in Python, Node, and the browser on iPhone and Pixel emulation.
 
 
+### Beta 0.4 pass: "what's in my hands" reflection and writing timer
+**Status: built on `beta-v0.4-pass` (stacked on `beta-v0.3`), with tests.**
+- The reflection step can ask two optional, neutral questions:
+  - "What happened that you couldn't control?" (up to 2,000 characters)
+  - "What's one small step that's yours?" (up to 500 characters)
+- There are no scores, no ratings and no labels. The answers are saved with the reflection, so they are encrypted with the passphrase lock when it is on and removed by "Erase everything" (`wipe --yes`). The pattern export never reads them.
+- An optional writing timer offers 10 or 20 minutes. It suggests writing freely first, then rereading to keep the one line that matters.
+  - **Nothing about the timer is stored**: no start time, no length, no count. The schema has no field for it.
+  - When the time is up it says so in a status message and does not move keyboard focus away from someone who is writing.
+  - It stops when the reflection is saved, when the app is locked, and on erase.
+- The CLI's `reflect` command gains `--outside` and `--mine`. There is no CLI timer.
+- English and Spanish strings (Spanish machine-assisted, needs native review [VERIFY]).
+- Tests (all in CI): schema rules with the same answers in Python and the browser code, the CLI, encryption at rest (decrypted again in Python), erase, the pattern export, a pseudo-locale run over 5 new states, Spanish at 320 px, and 8 axe-core scans (English and Spanish, desktop and phone, timer running and time up) with 0 violations.
+
 ### M6: Device sync, design document only (f)
 - Write `docs/sync-design.md`:
   - End-to-end encryption.
@@ -112,6 +126,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Whether the cap of 6 counts the person using the app (currently it does not: up to 6 other people).
 - Whether the CLI's console messages should be translated too.
 - Whether to build the "who can make which time" grid.
+- Whether the writing timer should also have a CLI form, and whether 10 and 20 minutes are the right choices.
 - Whether to test on real devices (iPhone and Android: `sms:` hand-off, calendar import, PWA install, screen readers) before calling it beta.
 
 ## Not changing

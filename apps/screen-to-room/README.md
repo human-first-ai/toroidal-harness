@@ -1,4 +1,4 @@
-# Screen-to-Room (beta 0.3 preview)
+# Screen-to-Room (beta 0.4 preview)
 
 *Contributor: Grok (Grokbot), 2026-12-07 / 2026-12-08. Code: MIT. This prose: CC-BY-4.0.* See `../../ALPHA.md` for the alpha scope and `../../BETA.md` for the beta plan.
 
@@ -28,6 +28,7 @@ python3 $S invite <id> --ics coffee.ics --sms      # reads up to 6 numbers (comm
 python3 $S --lang es invite <id>                   # invite text and times in Spanish (or S2R_LANG=es)
 python3 $S done <id>                               # or: done <id> --not-this-time
 python3 $S reflect <id> --noticed "..." --next "Suggest a walk next week"
+                --outside "..." --mine "..."                # optional: what you couldn't control / one small step that's yours
 python3 $S export-patterns                         # optional; clipped, noised shares in a local file
 python3 $S lab                                     # DRTP-v1.1 fixed-point properties
 python3 $S wipe --yes                              # erase everything (never needs the passphrase)
@@ -63,6 +64,11 @@ python3 $S wipe --yes                              # erase everything (never nee
 - **Group plans.** A plan can name up to 6 people by first name or nickname. Names that look like phone numbers or emails are refused. With the passphrase lock on, names are encrypted with everything else. "Erase everything" removes them.
 - **Group text hand-off.** Up to 6 numbers go into one text (`sms:N1,N2?body=` on Android, `sms:/open?addresses=N1,N2&body=` on iPhone [VERIFY on real phones]) and every number is purged straight after. Numbers are never stored, not even encrypted. In a group text everyone sees everyone's number, and the app says so.
 
+## Beta 0.4 pass: what's in my hands
+
+- The reflection step can ask two optional questions: "What happened that you couldn't control?" and "What's one small step that's yours?" No scores or ratings. The answers are encrypted with the passphrase lock when it is on, and "Erase everything" removes them.
+- An optional writing timer (10 or 20 minutes) suggests writing freely, then rereading to keep the one line that matters. Nothing about the timer is stored, and it stops on save, lock and erase.
+
 ## Privacy rules (enforced, and tested)
 
 | Rule | Where |
@@ -75,16 +81,17 @@ python3 $S wipe --yes                              # erase everything (never nee
 ## Tests
 
 ```bash
-python3 -m unittest discover -s apps/screen-to-room/tests -v   # 82 unit + integration + encryption + PWA + i18n + groups (node for parity; icalendar optional)
+python3 -m unittest discover -s apps/screen-to-room/tests -v   # 91 unit + integration + encryption + PWA + i18n + groups + reflection (node for parity; icalendar optional)
 node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs   # 28 tests
 python3 apps/screen-to-room/tests/ui_browser_test.py             # 17 headless-Chrome checks; screenshots-out/
 python3 apps/screen-to-room/tests/mobile_browser_test.py         # 36 checks: iPhone and Pixel emulation (needs icalendar)
 python3 apps/screen-to-room/tests/encryption_browser_test.py     # 16 checks: passphrase lock, Python <-> browser
 python3 apps/screen-to-room/tests/pwa_browser_test.py            # 22 checks: installable, offline (desktop + Pixel)
 (cd apps/screen-to-room/tests && npm ci)                         # test-only axe-core 4.14.1, pinned
-python3 apps/screen-to-room/tests/a11y_browser_test.py           # 34 checks: 14 axe scans, keyboard, names, reflow
+python3 apps/screen-to-room/tests/a11y_browser_test.py           # 35 checks: 14 axe scans, keyboard, names, reflow
 python3 apps/screen-to-room/tests/i18n_browser_test.py           # 27 checks: pseudo-locale, Spanish at 320 px, 12 axe scans in Spanish
 python3 apps/screen-to-room/tests/group_browser_test.py          # 24 checks: groups on iPhone + Pixel (cap, links, purge, encryption, erase)
+python3 apps/screen-to-room/tests/reflect_browser_test.py        # 40 checks: reflection questions + timer (encryption, erase, pseudo-locale, Spanish 320 px, 8 axe scans)
 ```
 
 The browser tests use Playwright for Python and `/usr/bin/google-chrome`, like the repo's other browser tests. CI runs all of them.
