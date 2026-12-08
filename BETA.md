@@ -1,8 +1,8 @@
-# Screen-to-Room beta: plan (0.2 and 0.3 merged, 0.4 in review)
+# Screen-to-Room beta: plan (0.2 to 0.4 merged, 0.5 fixes in review)
 
 <!-- Text: CC-BY-4.0. Contributor: Grok (Grokbot). -->
 
-Status: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in review** in pull request #6 (branch `beta-v0.3`). A beta 0.4 pass (DRTP drift tests and the "what's in my hands" reflection, below) is stacked on it in branch `beta-v0.4-pass` and depends on #6. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
+Status (beta 0.5): betas 0.2 to 0.4 are merged on `main`; the beta 0.5 fix pass (below) is in review on branch `beta-v0.5-fixes`. Earlier history: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in review** in pull request #6 (branch `beta-v0.3`). A beta 0.4 pass (DRTP drift tests and the "what's in my hands" reflection, below) is stacked on it in branch `beta-v0.4-pass` and depends on #6. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
 
 The alpha's rules stay the same: no accounts, no scores, rankings or streaks, nothing sent anywhere by the app, and phone numbers kept for 0 seconds.
 
@@ -122,6 +122,30 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
   - City names are not translated.
   - `navigator.storage.persist()` behaviour differs by browser.
 
+### Beta 0.5 fixes: tester round 2 (bugs and privacy only)
+*Contributor: Grok (Grokbot), 2026-12-08.* No new features. Details in `apps/screen-to-room/README.md`.
+- **Screens.** The `hidden` attribute always wins over layout rules, so hidden buttons stay hidden. After signing, only "Close" is offered, and the reply link is no longer lost: a received copy has "Show my reply link again". A bad link shows a named "Close" button and no empty one. Keepsakes carry the plan's date (the latest time option already past), not the day it was marked.
+- **Links.** A shared link stays in the address bar until the person decides (save, don't save, sign or close), so a reload shows the preview again, and a link opened while locked waits (the lock screen says so) and survives a reload. The same plan opened twice is recognised by its content (no id travels in the link): "This plan is already in your plans". One plan can be deleted, with "Undo delete" (for cleaning up duplicates).
+- **Updates.** The service worker now fetches its files past the browser's HTTP cache (`cache: "reload"`), which is how a 0.3 page could survive a reload. When a new version takes over an open page, a calm notice offers "Reload to update".
+- **Privacy.**
+  - (a) The people count ("n") is gone from co-sign links, signatures and keepsakes. The art always has 5 warp threads. Older v1 links and signatures that include a count are still accepted and checked.
+  - (b) A new signing key for every keepsake (kept in the encrypted store, never in backups), so two keepsakes cannot be linked by a shared public key. The beta 0.4 device key is kept only to recognise signatures already made with it.
+  - (c) Plain links are readable by anyone who has them, and the help text and the preview now say so. An optional passphrase-locked link (`s1.`, PBKDF2 600,000 rounds and AES-256-GCM, the same building blocks as the lock) hides the plan from anyone without the passphrase. The browser and Python produce the same bytes.
+  - (d) The backup preview and result say which kinds of things a backup holds and whether any of it is new, with no numbers.
+- **Backups.** A new optional key check in the encrypted envelope tells a wrong passphrase apart from a damaged file. Older envelopes still open; for them the message stays "wrong passphrase or damaged".
+- **Accessibility.** A show/hide passphrase button on every passphrase field (reset when the form is used). Body text follows the browser's font size. Focus lands on the result after saving a backup, Pause gets focus when the timer starts, and focus leaves a timer button that vanishes when time is up (someone typing keeps their place). Backup errors are announced. Each date and time field has the time written out under it, and the whole field fits at 195 px (200% zoom).
+- **Spanish and locale** [VERIFY native review]. A Spanish manifest; Spanish file names (`opcion-1`, `copia-…`); city names in Spanish ("Nueva York"); no doubled brackets; a 12- or 24-hour clock from the app's language plus the device's region (Spanish in the US is 12-hour), with a setting to choose; the many-option reply line; emoji count as one character; only clear corrections from the Spanish testers' tables.
+- **Organizer.** "Open in messages" on a computer also copies the invite and says so. A plan that already happened gets a short recap, not "Want to get together?". "Erase everything" on the lock screen sits behind "Forgot your passphrase?".
+- **Also fixed from the reports.** A third co-signer is refused instead of silently replacing a signature; a reply already added says so; names that differ only by case or accent composition count as duplicates; each calendar file describes only its own option; calendar lines never fold inside an escape; the "happened" sample has a keepsake; cancelling "Replace" says "Nothing was changed"; the timer rests at 0:00.
+- **Deferred.** Fewer Tab stops in each date and time field (it is the browser's own control; the written-out time helps instead). The rest of the Spanish wording suggestions (they are preferences, not errors) wait for a native speaker.
+- Tests: Python 113 → 141, Node 35 → 45, two new browser suites (62 and 52 checks); total 557 → 710. 39 deliberate breaks, each caught by at least one test.
+- [VERIFY]:
+  - All Spanish changes (native review).
+  - Update notice and offline behaviour on real phones and on GitHub Pages.
+  - Locked links on slow phones (600,000 rounds can take a second or two).
+  - Mixing versions: a beta 0.4 copy cannot check a beta 0.5 signature (the signed text no longer has a count); 0.5 checks 0.4 signatures.
+  - The 12-hour choice for each Spanish-speaking region comes from the browser's own locale data.
+
 ### M6: Device sync, design document only (f)
 - Write `docs/sync-design.md`:
   - End-to-end encryption.
@@ -144,6 +168,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Whether to build the "who can make which time" grid.
 - Whether the writing timer should also have a CLI form, and whether 10 and 20 minutes are the right choices.
 - Beta 0.4: whether share links should ever carry names by default (now: never); whether a co-sign should allow more than two signatures (now: two); whether backups should also be offered from the CLI on a schedule (now: by hand only).
+- Beta 0.5: whether locked share links should become the default (now: optional); whether "Delete" should also be offered for reflections (now: plans only, with undo).
 - Whether to test on real devices (iPhone and Android: `sms:` hand-off, calendar import, PWA install, screen readers) before calling it beta.
 
 ## Not changing
