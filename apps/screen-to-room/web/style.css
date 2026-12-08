@@ -29,3 +29,5 @@ button.danger { background: #7a2e22; }
 #plans .meta { color: var(--muted); font-size: .95rem; }
 footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
 @media (max-width: 480px) { h1 { font-size: 1.4rem; } section { padding: .8rem; } }
+h3 { font-size: 1.05rem; margin: 1rem 0 .3rem; }
+button:disabled { opacity: .7; cursor: progress; }

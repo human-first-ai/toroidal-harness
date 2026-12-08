@@ -9,7 +9,7 @@ from .paths import NODE_MANIFEST, WEB_DIR
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
 ALLOWED = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js",
-           "/core.mjs": "core.mjs", "/style.css": "style.css"}
+           "/core.mjs": "core.mjs", "/vault.mjs": "vault.mjs", "/style.css": "style.css"}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
          ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json; charset=utf-8"}

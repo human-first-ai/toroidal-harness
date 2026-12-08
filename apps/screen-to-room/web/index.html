@@ -5,18 +5,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
-  <title>Screen-to-Room (alpha)</title>
+  <title>Screen-to-Room (beta preview)</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <h1>Screen-to-Room <span class="tag">alpha 0.1</span></h1>
+    <h1>Screen-to-Room <span class="tag">beta 0.2 preview</span></h1>
     <p class="lede">Let the software handle the logistics. Spend the time with the person.</p>
     <p class="privacy" id="node-status" role="status">Checking this device's rules…</p>
   </header>
 
-  <main>
+  <main id="main">
+    <section id="lock-panel" aria-labelledby="h-lock" hidden>
+      <h2 id="h-lock" tabindex="-1">Locked</h2>
+      <p class="hint">Your plans in this browser are encrypted with a passphrase.</p>
+      <form id="unlock-form" novalidate>
+        <label>Passphrase <input name="passphrase" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Unlock</button>
+        <p class="error" id="unlock-error" role="alert"></p>
+      </form>
+      <p class="hint">Forgot it? It cannot be recovered, but you can start fresh.</p>
+      <button type="button" id="wipe-locked" class="danger">Erase everything on this device</button>
+    </section>
+
+    <div id="app-sections">
     <section aria-labelledby="h-plan">
       <h2 id="h-plan">1. Plan something offline</h2>
       <form id="plan-form" novalidate>
@@ -45,7 +58,7 @@
     </section>
 
     <section id="invite-panel" aria-labelledby="h-invite" hidden>
-      <h2 id="h-invite">3. Invite</h2>
+      <h2 id="h-invite" tabindex="-1">3. Invite</h2>
       <textarea id="invite-text" rows="7" readonly aria-label="Invite text"></textarea>
       <div class="row">
         <button type="button" id="copy-invite">Copy text</button>
@@ -60,7 +73,7 @@
     </section>
 
     <section id="reflect-panel" aria-labelledby="h-reflect" hidden>
-      <h2 id="h-reflect">4. Afterwards (optional)</h2>
+      <h2 id="h-reflect" tabindex="-1">4. Afterwards (optional)</h2>
       <p class="hint">No ratings. Just words, and one next step away from the screen.</p>
       <form id="reflect-form" novalidate>
         <label>What did you notice? <textarea name="noticed" rows="2" maxlength="2000"></textarea></label>
@@ -74,14 +87,34 @@
     <section aria-labelledby="h-data">
       <h2 id="h-data">Your data</h2>
       <p class="hint">Everything lives in this browser's local storage. Nothing is sent anywhere.</p>
+      <div id="protect-off">
+        <h3>Passphrase lock (optional)</h3>
+        <p class="hint">Encrypts your plans and reflections in this browser. If you forget the passphrase, the data cannot be recovered. There is no reset.</p>
+        <form id="protect-form" novalidate>
+          <label>New passphrase (at least 8 characters) <input name="pass1" type="password" autocomplete="new-password"></label>
+          <label>Type it again <input name="pass2" type="password" autocomplete="new-password"></label>
+          <button type="submit">Turn on passphrase lock</button>
+          <p class="error" id="protect-error" role="alert"></p>
+        </form>
+      </div>
+      <div id="protect-on" hidden>
+        <h3>Passphrase lock is on</h3>
+        <p class="hint">Stored encrypted (AES-256-GCM; key from your passphrase via PBKDF2-SHA256, 600,000 rounds). You will be asked for it each time the page opens.</p>
+        <div class="row">
+          <button type="button" id="lock-now">Lock now</button>
+          <button type="button" id="protect-remove" class="secondary">Turn off passphrase lock</button>
+        </div>
+      </div>
+      <p class="hint" id="protect-status" role="status"></p>
       <div class="row">
         <button type="button" id="load-sample">Load sample plans</button>
         <button type="button" id="wipe" class="danger">Erase everything on this device</button>
       </div>
     </section>
+    </div>
   </main>
   <footer>
-    <p>Open-source alpha. Code MIT, text CC-BY-4.0. Contributor: Grok (Grokbot). This tool does not score, rank or label people.</p>
+    <p>Open-source beta preview. Code MIT, text CC-BY-4.0. Contributor: Grok (Grokbot). This tool does not score, rank or label people.</p>
   </footer>
   <script type="module" src="app.js"></script>
 </body>

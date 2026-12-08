@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Contributor: Grok (Grokbot). Web UI for the Screen-to-Room alpha. localStorage only.
+// Contributor: Grok (Grokbot). Web UI for Screen-to-Room. localStorage only.
+// Beta 0.2: the store can be passphrase-encrypted (vault.mjs). The decrypted data lives only in
+// memory (`state`); every save re-encrypts it with a fresh IV while the lock is on.
 import { inviteText, ics, humanTime, TransientContact, manifestErrors, planErrors, reflectionErrors, newId, STEP_WORDS, detectPlatform } from "./core.mjs";
+import * as vault from "./vault.mjs";
 
 const KEY = "s2r.v1";
 const $ = (s) => document.querySelector(s);
@@ -15,20 +18,36 @@ const SAMPLE = {
   reflections: [],
 };
 let current = null; // id of the plan shown in the invite / reflect panels
+let state = empty(); // decrypted store, in memory only
+let vkey = null;     // derived key while the passphrase lock is on and unlocked
+let saving = Promise.resolve();
 
-function load() {
-  try {
-    const d = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (d && d.version === 1 && Array.isArray(d.plans) && Array.isArray(d.reflections)) {
-      const plans = d.plans.filter((p) => planErrors(p).length === 0);
-      const reflections = d.reflections.filter((r) => reflectionErrors(r).length === 0);
-      return { version: 1, plans, reflections };
-    }
-  } catch { /* fall through */ }
-  return { version: 1, plans: [], reflections: [] };
+function empty() { return { version: 1, plans: [], reflections: [] }; }
+function clean(d) {
+  if (d && d.version === 1 && Array.isArray(d.plans) && Array.isArray(d.reflections)) {
+    return { version: 1, plans: d.plans.filter((p) => planErrors(p).length === 0),
+      reflections: d.reflections.filter((r) => reflectionErrors(r).length === 0) };
+  }
+  return empty();
 }
-function save(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+function readRaw() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } }
+const load = () => state;
+// Writes are queued so they land in order; each one writes the latest state.
+function save() {
+  saving = saving.then(async () => {
+    localStorage.setItem(KEY, JSON.stringify(vkey ? await vault.seal(state, vkey) : state));
+  }).catch((e) => { $("#protect-status").textContent = "Could not save: " + e.message; });
+  return saving;
+}
+window.__saved = () => saving; // lets tests wait for the last write
 const today = () => new Date().toLocaleDateString("en-CA");
+const motion = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+function showPanel(sel) {
+  const panel = $(sel);
+  panel.hidden = false;
+  panel.scrollIntoView({ behavior: motion() });
+  panel.querySelector("h2").focus({ preventScroll: true });
+}
 
 function render() {
   const d = load();
@@ -61,7 +80,7 @@ function render() {
 function setStatus(id, status) {
   const d = load();
   const p = d.plans.find((x) => x.id === id);
-  p.status = status; save(d); render();
+  p.status = status; save(); render();
   if (status === "happened") openReflect(id);
 }
 
@@ -70,15 +89,13 @@ function openInvite(id) {
   current = id;
   $("#invite-text").value = inviteText(p);
   $("#sms-status").textContent = "";
-  $("#invite-panel").hidden = false;
-  $("#invite-panel").scrollIntoView({ behavior: "smooth" });
+  showPanel("#invite-panel");
 }
 
 function openReflect(id) {
   current = id;
-  $("#reflect-panel").hidden = false;
   $("#reflect-form").reset();
-  $("#reflect-panel").scrollIntoView({ behavior: "smooth" });
+  showPanel("#reflect-panel");
 }
 
 $("#plan-form").addEventListener("submit", (ev) => {
@@ -94,7 +111,7 @@ $("#plan-form").addEventListener("submit", (ev) => {
   const errs = planErrors(plan);
   $("#plan-error").textContent = errs.length ? "Please check: " + errs.join("; ") : "";
   if (errs.length) return;
-  const d = load(); d.plans.push(plan); save(d);
+  const d = load(); d.plans.push(plan); save();
   ev.target.reset(); render(); openInvite(plan.id);
 });
 
@@ -139,20 +156,91 @@ $("#reflect-form").addEventListener("submit", (ev) => {
   const errs = reflectionErrors(r);
   $("#reflect-error").textContent = errs.length ? "Please add the next offline step." : "";
   if (errs.length) return;
-  const d = load(); d.reflections.push(r); save(d);
+  const d = load(); d.reflections.push(r); save();
   $("#reflect-panel").hidden = true; render();
 });
 
 $("#load-sample").addEventListener("click", () => {
   const d = load();
   for (const p of SAMPLE.plans) if (!d.plans.some((x) => x.id === p.id)) d.plans.push(p);
-  save(d); render();
+  save(); render();
 });
 
-$("#wipe").addEventListener("click", () => {
+function eraseAll() {
   if (!window.confirm("Erase all plans and reflections stored in this browser?")) return;
   localStorage.removeItem(KEY);
-  $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true; render();
+  saving = saving.then(() => localStorage.removeItem(KEY)); // also after any write still queued
+  state = empty(); vkey = null; current = null;
+  $("#invite-text").value = "";
+  $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true;
+  showApp();
+}
+$("#wipe").addEventListener("click", eraseAll);
+$("#wipe-locked").addEventListener("click", eraseAll);
+
+// ---- passphrase lock ----------------------------------------------------------------------
+function showApp() {
+  $("#lock-panel").hidden = true;
+  $("#app-sections").hidden = false;
+  $("#protect-off").hidden = !!vkey;
+  $("#protect-on").hidden = !vkey;
+  render();
+}
+function showLock() {
+  $("#app-sections").hidden = true;
+  $("#lock-panel").hidden = false;
+  $("#unlock-form").elements.passphrase.focus();
+}
+
+$("#unlock-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const input = ev.target.elements.passphrase, btn = ev.target.querySelector("button");
+  btn.disabled = true; $("#unlock-error").textContent = ""; btn.textContent = "Unlocking…";
+  try {
+    const { data, key } = await vault.open(readRaw(), input.value);
+    state = clean(data); vkey = key; input.value = "";
+    showApp();
+    $("#protect-status").textContent = "Unlocked.";
+  } catch (e) {
+    $("#unlock-error").textContent = e instanceof vault.VaultError && e.message.startsWith("wrong")
+      ? "That passphrase did not unlock your data. Try again." : "This data could not be read: " + e.message;
+    input.focus();
+  } finally { btn.disabled = false; btn.textContent = "Unlock"; }
+});
+
+$("#protect-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target.elements, btn = ev.target.querySelector("button");
+  const errs = vault.passphraseErrors(f.pass1.value, f.pass2.value);
+  $("#protect-error").textContent = errs.length ? "Please check: " + errs.join("; ") : "";
+  if (errs.length) { f.pass1.focus(); return; }
+  btn.disabled = true;
+  try {
+    vkey = await vault.newKey(f.pass1.value);
+    f.pass1.value = ""; f.pass2.value = "";
+    await save();
+    showApp();
+    $("#protect-status").textContent = "Passphrase lock is on. Your data is now encrypted in this browser.";
+    $("#lock-now").focus();
+  } finally { btn.disabled = false; }
+});
+
+$("#protect-remove").addEventListener("click", async () => {
+  if (!window.confirm("Turn off the passphrase lock and store your data unencrypted in this browser?")) return;
+  vkey = null;
+  await save();
+  showApp();
+  $("#protect-status").textContent = "Passphrase lock is off. Your data is stored unencrypted in this browser.";
+  $("#protect-form").elements.pass1.focus();
+});
+
+$("#lock-now").addEventListener("click", async () => {
+  await saving;
+  state = empty(); vkey = null; current = null;
+  $("#invite-text").value = ""; $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true;
+  $("#protect-status").textContent = "";
+  render();
+  showLock();
 });
 
 async function checkNode() {
@@ -170,5 +258,11 @@ async function checkNode() {
   }
 }
 
-render();
+function start() {
+  const raw = readRaw();
+  if (vault.isEnvelope(raw)) showLock();
+  else { state = clean(raw); showApp(); }
+}
+
+start();
 checkNode();
