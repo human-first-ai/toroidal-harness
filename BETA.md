@@ -1,4 +1,4 @@
-# Screen-to-Room beta: plan (0.2 merged, 0.3 in progress)
+# Screen-to-Room beta: plan (0.2 and 0.3 merged, 0.4 in review)
 
 <!-- Text: CC-BY-4.0. Contributor: Grok (Grokbot). -->
 
@@ -106,6 +106,22 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - English and Spanish strings (Spanish machine-assisted, needs native review [VERIFY]).
 - Tests (all in CI): schema rules with the same answers in Python and the browser code, the CLI, encryption at rest (decrypted again in Python), erase, the pattern export, a pseudo-locale run over 5 new states, Spanish at 320 px, and 8 axe-core scans (English and Spanish, desktop and phone, timer running and time up) with 0 violations.
 
+### Beta 0.4 fixes: tester findings, backups, share links, keepsakes
+*Contributor: Grok (Grokbot), 2026-12-08.* Details in `apps/screen-to-room/README.md`.
+- All 15 first-tier tester fixes: one calendar file per option; year and time zone in invites and a proper calendar time zone block; undo; buttons that name their plan; 200% zoom; a growing invite box; a long-title warning instead of cutting; focus and announcements after every change; focus ring and field border contrast at least 3:1; one error per field; the one-option closing line; accent-safe file names; the language kept after erase; plainer wording; the calendar file's app version. The timer is off until started, pauses and resumes, and speaks only at a few points.
+- Encrypted backup file with a preview, then merge by id or replace.
+- Share-a-plan links that carry the plan in the link itself; names only by choice; nothing saved without a confirm.
+- Woven-thread keepsakes with optional co-signing by link (no server).
+- Tests: Python 91 → 113, Node 28 → 35, two new browser suites (58 and 63 checks). The formats that cross between the browser and Python (invite text, calendar files, links, backups, signatures) are checked byte for byte. Twelve deliberate breaks were each caught by at least one test (two gaps found and closed).
+- [VERIFY]:
+  - All new Spanish strings.
+  - Calendar import of the time zone block in Apple Calendar, Google Calendar and Outlook.
+  - Zones with no city (Etc/...) show only the offset.
+  - Rare zone data may differ between the browser and Python.
+  - Two clock changes in one day are not handled.
+  - City names are not translated.
+  - `navigator.storage.persist()` behaviour differs by browser.
+
 ### M6: Device sync, design document only (f)
 - Write `docs/sync-design.md`:
   - End-to-end encryption.
@@ -119,7 +135,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Passphrase UX:
   - The minimum length (currently 8 characters).
   - Whether to auto-lock after some idle time.
-  - Whether to offer an encrypted export as a backup, since there is no recovery.
+  - ~~Whether to offer an encrypted export as a backup~~ (done in beta 0.4).
 - PBKDF2 or argon2id. PBKDF2 is built into WebCrypto and needs no extra code. argon2id resists GPU attacks better but needs a WebAssembly library (more code to audit, and the CSP would need `wasm-unsafe-eval`). **Default kept for 0.3, changeable:** PBKDF2 (600,000 rounds) and the current passphrase rules (at least 8 characters, typed twice).
 - The second language. **Default for 0.3, changeable:** Spanish. It needs a native speaker's review before release [VERIFY].
 - Group text or one message per person. A group text shows everyone's number to everyone; separate messages would avoid that but mean several hand-offs.
@@ -127,6 +143,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Whether the CLI's console messages should be translated too.
 - Whether to build the "who can make which time" grid.
 - Whether the writing timer should also have a CLI form, and whether 10 and 20 minutes are the right choices.
+- Beta 0.4: whether share links should ever carry names by default (now: never); whether a co-sign should allow more than two signatures (now: two); whether backups should also be offered from the CLI on a schedule (now: by hand only).
 - Whether to test on real devices (iPhone and Android: `sms:` hand-off, calendar import, PWA install, screen readers) before calling it beta.
 
 ## Not changing

@@ -1,4 +1,4 @@
-# Screen-to-Room (beta 0.4 preview)
+# Screen-to-Room (beta 0.4)
 
 *Contributor: Grok (Grokbot), 2026-12-07 / 2026-12-08. Code: MIT. This prose: CC-BY-4.0.* See `../../ALPHA.md` for the alpha scope and `../../BETA.md` for the beta plan.
 
@@ -26,11 +26,16 @@ python3 $S list
 python3 $S invite <id> --ics coffee.ics --sms      # reads up to 6 numbers (comma-separated) from the prompt; never saved
                                                    # add --platform ios for an iPhone; default android
 python3 $S --lang es invite <id>                   # invite text and times in Spanish (or S2R_LANG=es)
-python3 $S done <id>                               # or: done <id> --not-this-time
+python3 $S done <id>                               # or: done <id> --not-this-time; undo with: done <id> --undo
 python3 $S reflect <id> --noticed "..." --next "Suggest a walk next week"
                 --outside "..." --mine "..."                # optional: what you couldn't control / one small step that's yours
 python3 $S export-patterns                         # optional; clipped, noised shares in a local file
 python3 $S lab                                     # DRTP-v1.1 fixed-point properties
+python3 $S backup --out my-backup.json             # encrypted backup file (asks for a backup passphrase,
+                                                   # or S2R_BACKUP_PASSPHRASE); restore FILE [--replace] [--yes]
+python3 $S share <id> --base http://127.0.0.1:8765/ # a link that carries the plan; add --names to include names
+python3 $S open-link '<link>'                      # read a shared plan; nothing is saved unless you add --save
+python3 $S keepsakes                               # woven-thread keepsakes and their signatures
 python3 $S wipe --yes                              # erase everything (never needs the passphrase)
 ```
 
@@ -69,6 +74,24 @@ python3 $S wipe --yes                              # erase everything (never nee
 - The reflection step can ask two optional questions: "What happened that you couldn't control?" and "What's one small step that's yours?" No scores or ratings. The answers are encrypted with the passphrase lock when it is on, and "Erase everything" removes them.
 - An optional writing timer (10 or 20 minutes) suggests writing freely, then rereading to keep the one line that matters. Nothing about the timer is stored, and it stops on save, lock and erase.
 
+## Beta 0.4 fixes: what testers asked for, backups, share links, keepsakes
+
+- **Invites and calendar files.**
+  - Every time shows its year and the plan's time zone ("Time zone: Chicago (UTC-6)"). A plan keeps the zone it was made in (`tz`, an IANA name; `plan --tz` in the CLI).
+  - One calendar file per time option, with a proper time zone block (`VTIMEZONE`) and `DTSTART;TZID=...`. The invite text goes into the event description. File names drop accents ("Café" becomes `cafe.ics`).
+  - With one time option the closing line asks "Let me know if that works for you." Phone calls start "Want to talk?".
+- **The form and the list.**
+  - Each field gets its own error message, linked to the field and announced; focus moves to the first problem. Long titles are not cut off: a counter warns past 120 characters.
+  - "It happened" and "Not this time" can be undone ("Back to planned"). Every change is announced and focus goes somewhere sensible. Buttons name their plan ("It happened: Coffee").
+  - The invite box grows with its text. The layout holds at 200% zoom and 320 px. The focus ring and field borders meet 3:1 contrast.
+  - The writing timer stays off until started, can pause and resume, and speaks only at start, pause, resume, 5 minutes left, 1 minute left and the end.
+  - "Erase everything" keeps your language choice (it is a setting, not personal data).
+- **Encrypted backup.** "Save backup file" writes `backup-YYYY-MM-DD.json`, sealed with its own passphrase in the same format as the lock (PBKDF2 600,000 rounds, AES-256-GCM). Opening one shows what it holds first, then merges by id (nothing already here changes) or replaces. A lost backup passphrase cannot be recovered, and the app says so. The app asks the browser to keep its data (`navigator.storage.persist()`) after you save your first plan or a backup; the browser decides.
+- **Share a plan by link.** The plan travels in the part of the link after `#`, which browsers never send to a server. Names are left out unless you tick the box. The time zone travels too. Opening a link shows the plan in your own language and saves nothing until you choose to; the app makes no network call. Links are read once and removed from the address bar.
+- **Woven-thread keepsakes.** When a plan is marked "It happened", the app weaves a small picture: one thread for you and one for each person (up to 7), with colours chosen from the plan's id, so the same plan always gives the same picture. You can add a private note. Keepsakes are encrypted with the lock, go into backups, and are removed by "Erase everything". "Your loom" shows them together, with no counts. Every picture has alt text and a written description.
+  - **Co-signing (optional, no server).** You can sign a keepsake with a key made on your device (ECDSA P-256) and send a link; the other person checks it, adds their signature and sends a link back. Notes are never signed or shared. The device key is encrypted with the lock and is not in backups, so a restored device makes a new one.
+- **Not done here.** The 36 suggested Spanish wording changes wait for a native speaker. Only clear errors flagged by testers were fixed. All new Spanish strings need review [VERIFY].
+
 ## Privacy rules (enforced, and tested)
 
 | Rule | Where |
@@ -81,8 +104,9 @@ python3 $S wipe --yes                              # erase everything (never nee
 ## Tests
 
 ```bash
-python3 -m unittest discover -s apps/screen-to-room/tests -v   # 91 unit + integration + encryption + PWA + i18n + groups + reflection (node for parity; icalendar optional)
-node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs   # 28 tests
+python3 -m unittest discover -s apps/screen-to-room/tests -v   # 113 unit + integration + parity (node for parity; icalendar optional)
+node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs \
+            apps/screen-to-room/tests/beta04.test.mjs   # 35 tests
 python3 apps/screen-to-room/tests/ui_browser_test.py             # 17 headless-Chrome checks; screenshots-out/
 python3 apps/screen-to-room/tests/mobile_browser_test.py         # 36 checks: iPhone and Pixel emulation (needs icalendar)
 python3 apps/screen-to-room/tests/encryption_browser_test.py     # 16 checks: passphrase lock, Python <-> browser
@@ -92,6 +116,8 @@ python3 apps/screen-to-room/tests/a11y_browser_test.py           # 35 checks: 14
 python3 apps/screen-to-room/tests/i18n_browser_test.py           # 27 checks: pseudo-locale, Spanish at 320 px, 12 axe scans in Spanish
 python3 apps/screen-to-room/tests/group_browser_test.py          # 24 checks: groups on iPhone + Pixel (cap, links, purge, encryption, erase)
 python3 apps/screen-to-room/tests/reflect_browser_test.py        # 40 checks: reflection questions + timer (encryption, erase, pseudo-locale, Spanish 320 px, 8 axe scans)
+python3 apps/screen-to-room/tests/fixes_browser_test.py          # 58 checks: beta 0.4 fixes (zones, calendar files, undo, field errors, 200% zoom, timer, contrast, axe en+es)
+python3 apps/screen-to-room/tests/sharing_browser_test.py        # 63 checks: backups, share links, keepsakes and co-signing across two browsers, axe en+es at 320 px
 ```
 
 The browser tests use Playwright for Python and `/usr/bin/google-chrome`, like the repo's other browser tests. CI runs all of them.
@@ -100,9 +126,10 @@ The browser tests use Playwright for Python and `/usr/bin/google-chrome`, like t
 
 ```
 s2r.py            entry point
-s2r/              cli, store, vault (encryption), records (schemas), invite (text, times, .ics, TransientContact, TransientGroup), patterns, lab, server
-schemas/          plan and reflection JSON Schemas
-web/              index.html, app.js, core.mjs (shared logic), vault.mjs (encryption), i18n.mjs, i18n/ (en.json, es.json), style.css,
+s2r/              cli, store, vault (encryption), records (schemas), invite (text, times, zones, .ics, TransientContact, TransientGroup),
+                  share (links, backups), keepsake (weave, signatures), patterns, lab, server
+schemas/          plan, reflection and keepsake JSON Schemas
+web/              index.html, app.js, core.mjs (shared logic), vault.mjs (encryption), share.mjs, keepsake.mjs, i18n.mjs, i18n/ (en.json, es.json), style.css,
                   sw.js (offline), manifest.webmanifest, icons/
 tools/            make_icons.py
 sample/           sample store
@@ -112,5 +139,5 @@ tests/            unit, integration/parity, Node, and browser tests
 
 ## Calendar file and text hand-off details
 
-- **Calendar file (.ics):** RFC 5545, CRLF line endings, lines folded at 75 octets without splitting characters, a UID and a UTC DTSTAMP. Times you enter are local wall-clock times; the file stores them in UTC (`...Z`), so any calendar app shows the same moment. No attendees or contact details.
+- **Calendar file (.ics):** RFC 5545, CRLF line endings, lines folded at 75 octets without splitting characters, a UID and a UTC DTSTAMP. Times are wall-clock times in the plan's time zone (`DTSTART;TZID=America/Chicago:...`), with a `VTIMEZONE` block covering that year's clock changes, so any calendar app shows the same moment. One file per time option; the invite text is the description. No attendees or contact details. A time that does not exist (skipped by a clock change) moves forward; a time that happens twice uses the first [VERIFY in more calendar apps].
 - **Text hand-off:** the web UI detects the platform. iPhone and iPad get `sms:NUMBER&body=...`; Android and others get `sms:NUMBER?body=...` (RFC 5724). Groups use `sms:/open?addresses=N1,N2&body=...` on iPhone and `sms:N1,N2?body=...` elsewhere. The body is percent-encoded UTF-8, so emoji and line breaks survive. This has been checked in headless Chrome with iPhone and Pixel emulation, not on real phones [VERIFY].
