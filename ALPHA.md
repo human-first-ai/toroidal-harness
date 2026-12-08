@@ -37,5 +37,5 @@ The design rule comes from the Mirrors, Threads and Looms spec: the software is 
 - That a planner like this leads to more time together in person. Nothing here measures that, and the app is built not to.
 - That the equilibrium layer is useful for anything user-facing. The planner does not depend on it. The layer's math properties are tested; its usefulness is not.
 - Whether a sycophancy or drift benchmark (SYCON-Bench, Lost in Conversation) would show any effect from the layer. Not run.
-- How `sms:` links with a prefilled body behave across phones. The `?&body=` form is a common cross-platform pattern, but it was tested here only in a desktop headless browser. [VERIFY]
+- How `sms:` links with a prefilled body behave on real phones. Since alpha-final-fixes the web UI uses `sms:N&body=` on iOS and `sms:N?body=` elsewhere, checked only in headless Chrome with iPhone and Pixel emulation. [VERIFY]
 - The pattern export's noise (sigma 1.2 on shares between 0 and 1) mostly hides the signal for a single person. That is intended, but no epsilon is claimed.
