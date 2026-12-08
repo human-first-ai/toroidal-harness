@@ -15,12 +15,58 @@ function parseLocal(option) {
   return new Date(Date.UTC(y, mo - 1, da, h, mi)); // treated as floating local time
 }
 
-export function humanTime(option, S) {
+export function humanTime(option, S, withYear = false) {
   const t = parseLocal(option);
   const h = t.getUTCHours(), m = String(t.getUTCMinutes()).padStart(2, "0");
   const h12 = h % 12 === 0 ? 12 : h % 12;
   const time = S["time.clock"] === "24h" ? `${h}:${m}` : `${h12}:${m} ${h < 12 ? S["time.am"] : S["time.pm"]}`;
-  return fmt(S["time.pattern"], { wd: S["time.days"][t.getUTCDay()], mon: S["time.months"][t.getUTCMonth()], d: t.getUTCDate(), time });
+  return fmt(S[withYear ? "time.pattern_year" : "time.pattern"], { wd: S["time.days"][t.getUTCDay()], mon: S["time.months"][t.getUTCMonth()],
+    d: t.getUTCDate(), y: t.getUTCFullYear(), time });
+}
+
+// ---- time zones (beta 0.4) -----------------------------------------------------------------
+// A plan keeps the IANA time zone it was made in (plan.tz), so the invite can say which zone its
+// times are in and the calendar file means the same instant on every device. Mirrors s2r/invite.py.
+export const APP_VERSION = "0.4.0";
+export const ZONE = /^(?:UTC|[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){1,2})$/;
+const offsetFormats = new Map();
+// UTC offset in minutes of zone `tz` at instant `ms`.
+export function zoneOffset(tz, ms) {
+  let f = offsetFormats.get(tz);
+  if (!f) { f = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }); offsetFormats.set(tz, f); }
+  const name = f.formatToParts(new Date(ms)).find((x) => x.type === "timeZoneName").value; // "GMT-06:00", "GMT"
+  const m = /GMT([+-])(\d{1,2})(?::?(\d{2}))?/.exec(name);
+  return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] || 0)) : 0;
+}
+export function validZone(tz) {
+  if (typeof tz !== "string" || tz.length > 64 || !ZONE.test(tz)) return false;
+  try { zoneOffset(tz, 0); return true; } catch { return false; }
+}
+// The plan's zone if this device knows it, otherwise this device's own zone (older plans have none).
+export const safeZone = (tz) => (validZone(tz) ? tz : deviceZone());
+export function deviceZone() {
+  try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone; return validZone(z) ? z : "UTC"; } catch { return "UTC"; }
+}
+// Wall-clock time in zone `tz` -> instant (ms). Like Python's zoneinfo with fold=0: a repeated hour
+// takes the earlier offset, and a skipped hour is read with the offset from before the change.
+export function zoneInstant(option, tz) {
+  const wall = parseLocal(option).getTime();
+  const before = zoneOffset(tz, wall - 86400000), after = zoneOffset(tz, wall + 86400000);
+  const msB = wall - before * 60000, msA = wall - after * 60000;
+  if (zoneOffset(tz, msB) === before) return msB;
+  if (zoneOffset(tz, msA) === after) return msA;
+  return msB;
+}
+export function offsetLabel(min) {
+  if (!min) return "UTC";
+  const a = Math.abs(min);
+  return `UTC${min < 0 ? "-" : "+"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`;
+}
+// "Chicago (UTC-6)"; offsets differ only when the options fall on both sides of a clock change.
+export function zoneLabel(tz, options, S) {
+  const offs = [...new Set(options.map((o) => offsetLabel(zoneOffset(tz, zoneInstant(o, tz)))))].join(" / ");
+  const city = tz.includes("/") && !tz.startsWith("Etc/") ? tz.split("/").pop().replace(/_/g, " ") : "";
+  return city ? fmt(S["time.zone"], { city, offset: offs }) : offs;
 }
 
 // "Ana", "Ana and Ben", "Ana, Ben and Cara" (separators from the strings file).
@@ -34,20 +80,22 @@ export function parsePeople(text) {
   return String(text || "").split(/[,;\n]/).map((s) => s.trim()).filter(Boolean);
 }
 
-export function inviteText(plan, S) {
+export function inviteText(plan, S, tz = safeZone(plan.tz)) {
   const people = plan.people || [];
   const group = people.length > 1;
+  const one = plan.options.length === 1;
   const lines = [];
   if (people.length) lines.push(fmt(S["invite.hello"], { names: joinNames(people, S) }));
-  lines.push(fmt(S["invite.ask"], { title: plan.title, step: S[`step.${plan.offline_step}`] }));
+  lines.push(fmt(S[plan.offline_step === "phone_call" ? "invite.ask_call" : "invite.ask"], { title: plan.title, step: S[`step.${plan.offline_step}`] }));
   if (plan.place) lines.push(fmt(S["invite.where"], { place: plan.place }));
-  if (plan.options.length === 1) {
-    lines.push(fmt(S["invite.when"], { time: humanTime(plan.options[0], S), minutes: plan.duration_minutes }));
+  if (one) {
+    lines.push(fmt(S["invite.when"], { time: humanTime(plan.options[0], S, true), minutes: plan.duration_minutes }));
   } else {
     lines.push(fmt(S[group ? "invite.any_group" : "invite.any"], { minutes: plan.duration_minutes }));
-    plan.options.forEach((o, i) => lines.push(`  ${i + 1}. ${humanTime(o, S)}`));
+    plan.options.forEach((o, i) => lines.push(`  ${i + 1}. ${humanTime(o, S, true)}`));
   }
-  lines.push(S[group ? "invite.reply_group" : "invite.reply"]);
+  lines.push(fmt(S["invite.zone"], { zone: zoneLabel(tz, plan.options, S) }));
+  lines.push(S[one ? (group ? "invite.reply_one_group" : "invite.reply_one") : (group ? "invite.reply_group" : "invite.reply")]);
   return lines.join("\n");
 }
 
@@ -66,26 +114,65 @@ export function fold(line) {
 
 const icsEscape = (s) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 const icsTime = (d) => d.toISOString().replace(/[-:]/g, "").slice(0, 15);
+const pad = (n) => String(n).padStart(2, "0");
+// Instant `ms` as wall-clock time at UTC offset `off` minutes: YYYYMMDDTHHMMSS.
+function wallStamp(ms, off) {
+  const d = new Date(ms + off * 60000);
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
+}
+const icsOffset = (m) => `${m < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(m) / 60))}${pad(Math.abs(m) % 60)}`;
 
-// Local wall-clock time in this browser's time zone -> a Date (an instant).
-function localInstant(option) {
-  const [d, t] = option.split("T");
-  const [y, mo, da] = d.split("-").map(Number);
-  const [h, mi] = t.split(":").map(Number);
-  return new Date(y, mo - 1, da, h, mi);
+// Clock changes in zone `tz` during `year`, to the minute: [{ at (ms), from, to (offset minutes) }].
+export function zoneTransitions(tz, year) {
+  const out = [], day = 86400000, end = Date.UTC(year + 1, 0, 1);
+  let prev = zoneOffset(tz, Date.UTC(year, 0, 1));
+  for (let t = Date.UTC(year, 0, 1); t < end; t += day) {
+    const next = Math.min(t + day, end), o = zoneOffset(tz, next);
+    if (o === prev) continue;
+    let lo = t, hi = next;
+    while (hi - lo > 60000) { const mid = lo + Math.floor((hi - lo) / 120000) * 60000; if (zoneOffset(tz, mid) === prev) lo = mid; else hi = mid; }
+    out.push({ at: hi, from: prev, to: o });
+    prev = o;
+  }
+  return out;
 }
 
-// Times are written in UTC (...Z) so every calendar app reads the same instant.
-export function ics(plan, optionIndex = 0, now = new Date()) {
-  const start = localInstant(plan.options[optionIndex]);
-  const end = new Date(start.getTime() + plan.duration_minutes * 60000);
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//human-first-ai//screen-to-room 0.1//EN",
+// RFC 5545 VTIMEZONE for the event's year: one observance for the start of the year, then one per change.
+export function vtimezone(tz, year) {
+  const tr = zoneTransitions(tz, year), first = zoneOffset(tz, Date.UTC(year, 0, 1));
+  const kind0 = tr.length && tr[0].to < tr[0].from ? "DAYLIGHT" : "STANDARD";
+  const lines = ["BEGIN:VTIMEZONE", `TZID:${tz}`,
+    `BEGIN:${kind0}`, "DTSTART:19700101T000000", `TZOFFSETFROM:${icsOffset(first)}`, `TZOFFSETTO:${icsOffset(first)}`, `END:${kind0}`];
+  for (const x of tr) {
+    const k = x.to > x.from ? "DAYLIGHT" : "STANDARD";
+    lines.push(`BEGIN:${k}`, `DTSTART:${wallStamp(x.at, x.from)}`, `TZOFFSETFROM:${icsOffset(x.from)}`, `TZOFFSETTO:${icsOffset(x.to)}`, `END:${k}`);
+  }
+  lines.push("END:VTIMEZONE");
+  return lines;
+}
+
+// One calendar file per time option (beta 0.4). Times carry the plan's own time zone (TZID plus a
+// VTIMEZONE), so every calendar app reads the same instant; DESCRIPTION holds the invite text.
+export function ics(plan, optionIndex = 0, now = new Date(), { tz = safeZone(plan.tz), description = "" } = {}) {
+  const option = plan.options[optionIndex];
+  const start = zoneInstant(option, tz);
+  const end = start + plan.duration_minutes * 60000;
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//human-first-ai//screen-to-room ${APP_VERSION.split(".").slice(0, 2).join(".")}//EN`,
+    "CALSCALE:GREGORIAN", ...vtimezone(tz, Number(option.slice(0, 4))),
     "BEGIN:VEVENT", `UID:${plan.id}-${optionIndex}@screen-to-room.invalid`,
-    `DTSTAMP:${icsTime(now)}Z`, `DTSTART:${icsTime(start)}Z`, `DTEND:${icsTime(end)}Z`,
-    `SUMMARY:${icsEscape(plan.title)}`];
+    `DTSTAMP:${icsTime(now)}Z`, `DTSTART;TZID=${tz}:${wallStamp(start, zoneOffset(tz, start))}`,
+    `DTEND;TZID=${tz}:${wallStamp(end, zoneOffset(tz, end))}`, `SUMMARY:${icsEscape(plan.title)}`];
   if (plan.place) lines.push(`LOCATION:${icsEscape(plan.place)}`);
+  if (description) lines.push(`DESCRIPTION:${icsEscape(description)}`);
   lines.push("END:VEVENT", "END:VCALENDAR");
   return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+// A file name from a title: accents folded to plain letters ("Café" -> "cafe"), "plan" if nothing is left.
+export function fileSlug(title) {
+  const s = String(title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+  return s || "plan";
 }
 
 // Strict RFC 3986 percent-encoding (also !'()*), byte-for-byte the same as Python's quote(safe="").
@@ -207,7 +294,7 @@ const personOk = (n) => typeof n === "string" && PERSON.test(n) && [...n].length
 
 export function planErrors(p) {
   const e = [];
-  const keys = ["id", "title", "offline_step", "place", "people", "options", "duration_minutes", "status", "created", "note"];
+  const keys = ["id", "title", "offline_step", "place", "people", "options", "duration_minutes", "status", "created", "note", "tz"];
   for (const k of ["id", "title", "offline_step", "options", "duration_minutes", "status", "created"])
     if (!(k in p)) e.push(`'${k}' is required`);
   for (const k of only(p, keys)) e.push(`unknown field '${k}'`);
@@ -224,6 +311,26 @@ export function planErrors(p) {
   if ("status" in p && !["planned", "happened", "not_this_time"].includes(p.status)) e.push("status: unknown");
   if ("created" in p && !/^\d{4}-\d{2}-\d{2}$/.test(p.created)) e.push("created: YYYY-MM-DD");
   if ("note" in p && !(typeof p.note === "string" && p.note.length <= 1000)) e.push("note: up to 1000 characters");
+  if ("tz" in p && !(typeof p.tz === "string" && p.tz.length <= 64 && ZONE.test(p.tz))) e.push("tz: an IANA time zone name");
+  return e;
+}
+
+// Beta 0.4: one specific message per form field, as [string key, values], so the form can mark the
+// field (aria-invalid), link the message to it (aria-describedby) and move focus to the first one.
+export function planFieldErrors(p) {
+  const e = {};
+  if (!p.title) e.title = ["err.title_empty", {}];
+  else if (p.title.length > 120) e.title = ["err.title_long", { count: p.title.length, max: 120 }];
+  if (!p.options || !p.options.length) e.options = ["err.when_missing", {}];
+  if (!(isInt(p.duration_minutes) && p.duration_minutes >= 15 && p.duration_minutes <= 480)) e.duration_minutes = ["err.minutes", {}];
+  if (p.place && p.place.length > 120) e.place = ["err.place", {}];
+  const ppl = p.people || [];
+  if (ppl.length > MAX_PEOPLE) e.people = ["err.people_many", {}];
+  else if (ppl.some((n) => n.includes("@"))) e.people = ["err.people_email", {}];
+  else if (ppl.some((n) => /[0-9]{3}/.test(n))) e.people = ["err.people_number", {}];
+  else if (ppl.some((n) => [...n].length > 40)) e.people = ["err.people_long", {}];
+  else if (new Set(ppl).size !== ppl.length) e.people = ["err.people_dup", {}];
+  else if (!ppl.every(personOk)) e.people = ["err.people_other", {}];
   return e;
 }
 

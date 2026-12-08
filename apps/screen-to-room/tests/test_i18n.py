@@ -47,7 +47,9 @@ class KeyParityTests(unittest.TestCase):
     def test_spanish_is_actually_translated(self):
         same = [k for k, v in EN.items() if k != "_meta" and v == ES[k]]
         # Allowed to match: brand name, list separator, number pattern pieces.
-        self.assertLessEqual(set(same), {"app.name", "list.sep"}, same)
+        # Strings made only of placeholders and punctuation ("{action}: {title}") may be the same.
+        same = [k for k in same if re.search(r"[^\W\d_]", re.sub(r"\{\w+\}", "", EN[k]))]
+        self.assertLessEqual(set(same), {"app.name", "list.sep", "link.minutes_value"}, same)  # "min" in both
 
     def test_time_settings_valid(self):
         for S in (EN, ES):
@@ -122,10 +124,14 @@ class NoHardCodedTextTests(unittest.TestCase):
     def test_every_key_the_code_uses_exists(self):
         used = set()
         for f in ("app.js", "core.mjs", "index.html"):
-            used |= set(re.findall(r"[\"'`]((?:app|lang|node|offline|lock|plan|err|plans|status|step|btn|invite|sms|reflect|data|protect|sample|list|time)\.[a-z0-9_]+)[\"'`]",
+            used |= set(re.findall(r"[\"'`]((?:app|lang|node|offline|lock|plan|err|plans|status|step|btn|invite|sms|reflect|data|protect|sample|list|time|date|hands|timer|share|link|loom|keepsake|color|backup|storage)\.[a-z0-9_]+)[\"'`]",
                                    (WEB / f).read_text(encoding="utf-8")))
         dynamic = ([f"status.{s}" for s in ("planned", "happened", "not_this_time")] + [f"step.{k}" for k in ("in_person", "phone_call")]
-                   + [f"err.{k}" for k in ("title", "options", "duration_minutes", "place", "people", "other")]
+                   + [f"err.{k}" for k in ("title_empty", "title_long", "when_missing", "when_incomplete", "minutes", "place", "other")]
+                   + [f"err.people_{k}" for k in ("many", "email", "number", "long", "dup", "other")]
+                   + [f"status.now_{s}" for s in ("planned", "happened", "not_this_time")]
+                   + [f"color.{c}" for c in ("amber", "teal", "slate", "rose", "moss", "sky", "plum", "sand")]
+                   + [f"keepsake.desc_{k}" for k in ("in_person", "phone_call")]
                    + [f"sms.{c}" for c in ("none", "too_many", "bad_number")] + [f"protect.{c}" for c in ("too_short", "mismatch")])
         used -= {"app.js"}  # the script file name, not a key
         missing = sorted(k for k in used | set(dynamic) if k not in EN)
@@ -139,12 +145,15 @@ class PythonSideTests(unittest.TestCase):
     def test_spanish_times_and_invite(self):
         self.assertEqual(invite.human_time("2026-12-18T18:30", "es"), "vie 18 dic, 18:30")
         self.assertEqual(invite.human_time("2026-12-18T18:30"), "Fri Dec 18, 6:30 PM")
-        self.assertEqual(invite.invite_text(self.PLAN, "es"),
-                         "¿Nos vemos? Cena, por teléfono.\nCuándo: vie 18 dic, 18:30 (45 min)\nRespóndeme con lo que te venga bien.")
+        self.assertEqual(invite.human_time("2026-12-18T18:30", "es", True), "vie 18 dic 2026, 18:30")
+        # Beta 0.4: a phone call opens with "¿Hablamos?", one time gets a one-time closing line, and the
+        # year and time zone are in the text (tester findings M5 and H1).
+        self.assertEqual(invite.invite_text(self.PLAN, "es", tz="Europe/Madrid"),
+                         "¿Hablamos? Cena, por teléfono.\nCuándo: vie 18 dic 2026, 18:30 (45 min)\nZona horaria: Madrid (UTC+1)\nAvísame si te viene bien.")
 
-    def test_english_output_unchanged_from_alpha(self):
-        self.assertEqual(invite.invite_text(self.PLAN),
-                         "Want to get together? Cena, a phone call.\nWhen: Fri Dec 18, 6:30 PM (45 min)\nReply with what works for you.")
+    def test_english_invite_beta_04(self):
+        self.assertEqual(invite.invite_text(self.PLAN, tz="America/Chicago"),
+                         "Want to talk? Cena, by phone.\nWhen: Fri Dec 18, 2026, 6:30 PM (45 min)\nTime zone: Chicago (UTC-6)\nLet me know if that works for you.")
 
     def test_fmt_single_pass_and_unknown_language(self):
         self.assertEqual(invite.fmt("{a}-{b}", a="{b}", b="x"), "{b}-x")
