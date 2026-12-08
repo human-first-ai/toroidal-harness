@@ -17,6 +17,7 @@ def _validator(path):
 NODE_V = _validator(PROTOCOL_DIR / "drtp-node.schema.json")
 PLAN_V = _validator(SCHEMA_DIR / "plan.schema.json")
 REFLECTION_V = _validator(SCHEMA_DIR / "reflection.schema.json")
+KEEPSAKE_V = _validator(SCHEMA_DIR / "keepsake.schema.json")
 
 
 def errors(validator, obj):
