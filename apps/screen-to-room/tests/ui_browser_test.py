@@ -39,7 +39,7 @@ with sync_playwright() as p:
     pg.on("request", lambda r: reqs.append(r.url))
     pg.on("dialog", lambda d: d.accept())
     pg.goto(URL)
-    pg.wait_for_function("document.querySelector('#node-status').dataset.ok !== undefined")
+    pg.wait_for_selector("#node-status[data-ok]", state="attached")  # selector wait: the page's CSP forbids evaluated polling
     ok("node_manifest_checked_in_browser", pg.get_attribute("#node-status", "data-ok") == "true", pg.inner_text("#node-status"))
     ok("starts_empty", "No plans yet." in pg.inner_text("#plans"))
 

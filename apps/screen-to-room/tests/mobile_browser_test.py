@@ -107,7 +107,7 @@ with sync_playwright() as p:
         pg.on("request", lambda r: reqs.append(r.url))
         pg.on("dialog", lambda d: d.accept())
         pg.goto(URL)
-        pg.wait_for_function("document.querySelector('#node-status').dataset.ok !== undefined")
+        pg.wait_for_selector("#node-status[data-ok]", state="attached")  # selector wait: the page's CSP forbids evaluated polling
         pg.tap("#load-sample")
         ok(f"{name}_no_horizontal_scroll_start", pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
         pg.fill("input[name=title]", TITLE)
