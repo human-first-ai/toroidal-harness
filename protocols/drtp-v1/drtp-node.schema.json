@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:human-first-ai:drtp-v1:node-manifest",
   "title": "DRTP-v1 Autonomous Node Manifest",
-  "description": "SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot), 2026-12-07, from the DRTP-v1 spec (Gemini, 2026-12-07). Changes from the spec: scoring_or_ranking_enabled is required, unknown fields are rejected, a community service node must purge transient contacts at once (TTL 0), and the $id is a URN instead of an unverified domain.",
+  "description": "SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot), 2026-12-07, from the DRTP-v1 spec (Gemini, 2026-12-07). Changes from the spec: scoring_or_ranking_enabled is required, unknown fields are rejected, a community service node must purge transient contacts at once (TTL 0), the $id is a URN instead of an unverified domain, and lane labels use neutral names (community_service, care_referral).",
   "type": "object",
   "additionalProperties": false,
   "required": ["node_id", "domain_lane", "privacy_policy", "scoring_or_ranking_enabled", "screen_to_room_rule"],
@@ -10,7 +10,7 @@
     "node_id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64 },
     "domain_lane": {
       "type": "string",
-      "enum": ["personal_edge", "fellowship_service", "clinical_care_bridge", "open_research"]
+      "enum": ["personal_edge", "community_service", "care_referral", "open_research"]
     },
     "privacy_policy": {
       "type": "object",
@@ -31,7 +31,7 @@
   },
   "allOf": [
     {
-      "if": { "properties": { "domain_lane": { "const": "fellowship_service" } }, "required": ["domain_lane"] },
+      "if": { "properties": { "domain_lane": { "const": "community_service" } }, "required": ["domain_lane"] },
       "then": { "properties": { "privacy_policy": { "properties": { "transient_contact_ttl_seconds": { "const": 0 } } } } }
     }
   ]

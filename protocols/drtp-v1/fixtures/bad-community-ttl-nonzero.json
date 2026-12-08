@@ -1,6 +1,6 @@
 {
   "node_id": "example-community-ttl",
-  "domain_lane": "fellowship_service",
+  "domain_lane": "community_service",
   "privacy_policy": {
     "raw_text_retention": "local_only_never_uploaded",
     "transient_contact_ttl_seconds": 30,
