@@ -11,7 +11,8 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
        "connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; "
        "frame-ancestors 'none'; base-uri 'none'")
 ALLOWED = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js",
-           "/core.mjs": "core.mjs", "/vault.mjs": "vault.mjs", "/style.css": "style.css",
+           "/core.mjs": "core.mjs", "/vault.mjs": "vault.mjs", "/i18n.mjs": "i18n.mjs", "/style.css": "style.css",
+           "/i18n/en.json": "i18n/en.json", "/i18n/es.json": "i18n/es.json",
            "/sw.js": "sw.js", "/manifest.webmanifest": "manifest.webmanifest",
            "/icons/icon-192.png": "icons/icon-192.png", "/icons/icon-512.png": "icons/icon-512.png",
            "/icons/icon-maskable-512.png": "icons/icon-maskable-512.png"}
