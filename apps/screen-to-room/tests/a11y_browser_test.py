@@ -148,8 +148,16 @@ def keyboard_checks(pg):
     ok("keyboard_it_happened_opens_reflect_focus_moves", pg.evaluate("document.activeElement.id") == "h-reflect")
     pg.keyboard.press("Tab")
     pg.keyboard.type("Easy to talk while walking.")
-    pg.keyboard.press("Tab")
-    pg.keyboard.press("Tab")
+    pg.keyboard.press("Tab")  # carry forward (left empty)
+    pg.keyboard.press("Tab")  # beta 0.4: what happened that you couldn't control?
+    pg.keyboard.type("The rain started early.")
+    pg.keyboard.press("Tab")  # one small step that's yours
+    pg.keyboard.type("Bring an umbrella.")
+    order = []
+    for _ in range(3):  # timer 10, timer 20, then the next offline step
+        pg.keyboard.press("Tab")
+        order.append(pg.evaluate("document.activeElement.id || document.activeElement.name"))
+    ok("keyboard_reflection_reaches_hands_questions_and_timer", order == ["timer-10", "timer-20", "next"], order)
     pg.keyboard.type("Same walk next month")
     pg.keyboard.press("Enter")
     pg.wait_for_selector("#reflect-panel[hidden]", state="attached")
