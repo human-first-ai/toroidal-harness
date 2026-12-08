@@ -24,6 +24,9 @@ from s2r.records import PLAN_V, REFLECTION_V, RecordError, errors, load_node_man
 from s2r.server import make_server  # noqa: E402
 from s2r.store import Store  # noqa: E402
 
+from zoneinfo import ZoneInfo  # noqa: E402
+
+CHICAGO = ZoneInfo("America/Chicago")
 SAMPLE = json.loads(SAMPLE_STORE.read_text())
 PLAN = SAMPLE["plans"][0]
 
@@ -95,11 +98,22 @@ class TransientContactTests(unittest.TestCase):
         c = invite.TransientContact("555-0123")
         self.assertFalse(c.purged)
         link = c.hand_off("hello there")
-        self.assertTrue(link.startswith("sms:5550123?&body=hello%20there"))
+        self.assertEqual(link, "sms:5550123?body=hello%20there")
         self.assertTrue(c.purged)
         self.assertNotIn("5550123", repr(c) + str(c) + str(vars(c)))
         with self.assertRaises(RuntimeError):
             c.hand_off("again")
+
+    def test_platform_link_formats_and_encoding(self):
+        body = "Dinner 🍝?\nYes & no #1"
+        a = invite.TransientContact("555-0123").hand_off(body, "android")
+        i = invite.TransientContact("555-0123").hand_off(body, "ios")
+        self.assertTrue(a.startswith("sms:5550123?body="))
+        self.assertTrue(i.startswith("sms:5550123&body="))
+        enc = "Dinner%20%F0%9F%8D%9D%3F%0AYes%20%26%20no%20%231"
+        self.assertTrue(a.endswith(enc) and i.endswith(enc))
+        with self.assertRaises(ValueError):
+            invite.TransientContact("555-0123").hand_off(body, "desktop")
 
     def test_number_cannot_be_printed_or_serialised(self):
         c = invite.TransientContact("555-0123")
@@ -124,18 +138,44 @@ class InviteTests(unittest.TestCase):
         self.assertTrue(t.endswith("Reply with what works for you."))
 
     def test_ics_is_minimal_and_correct(self):
-        s = invite.ics(PLAN, 0)
+        s = invite.ics(PLAN, 0, tz=CHICAGO)
         self.assertTrue(s.startswith("BEGIN:VCALENDAR\r\n") and s.endswith("END:VCALENDAR\r\n"))
-        self.assertIn("DTSTART:20261212T093000\r\n", s)
-        self.assertIn("DTEND:20261212T103000\r\n", s)
+        self.assertIn("DTSTART:20261212T153000Z\r\n", s)  # 09:30 CST = 15:30 UTC
+        self.assertIn("DTEND:20261212T163000Z\r\n", s)
         self.assertIn("LOCATION:The park by the library [sample]\r\n", s)
         for banned in ("ATTENDEE", "ORGANIZER", "MAILTO", "TEL"):
             self.assertNotIn(banned, s.upper())
 
     def test_ics_escapes_text(self):
-        s = invite.ics(dict(PLAN, title="Tea, cake; talk"), 1)
+        s = invite.ics(dict(PLAN, title="Tea, cake; talk"), 1, tz=CHICAGO)
         self.assertIn("SUMMARY:Tea\\, cake\\; talk", s)
-        self.assertIn("DTSTART:20261213T100000", s)
+        self.assertIn("DTSTART:20261213T160000Z", s)
+
+    def test_ics_daylight_saving_offset(self):
+        s = invite.ics(dict(PLAN, options=["2026-07-04T09:30"]), 0, tz=CHICAGO)
+        self.assertIn("DTSTART:20260704T143000Z", s)  # CDT is UTC-5 in July
+
+    def test_ics_folds_long_lines_at_75_octets_without_splitting_characters(self):
+        title = "🍝" * 40 + " plus a long tail of plain words to push past the limit"
+        s = invite.ics(dict(PLAN, title=title), 0, tz=CHICAGO)
+        lines = s.split("\r\n")
+        self.assertTrue(all(len(line.encode()) <= 75 for line in lines))
+        self.assertTrue(any(line.startswith(" ") for line in lines))
+        unfolded = s.replace("\r\n ", "")
+        self.assertIn("SUMMARY:" + title + "\r\n", unfolded)
+
+    def test_ics_parses_with_icalendar_if_available(self):
+        try:
+            import icalendar
+        except ImportError:
+            self.skipTest("icalendar not installed")
+        import datetime as dt
+        title = "Dinner 🍝, long enough that the summary line has to be folded by the writer"
+        cal = icalendar.Calendar.from_ical(invite.ics(dict(PLAN, title=title), 0, tz=CHICAGO))
+        ev = list(cal.walk("VEVENT"))[0]
+        self.assertEqual(ev.decoded("DTSTART"), dt.datetime(2026, 12, 12, 15, 30, tzinfo=dt.timezone.utc))
+        self.assertEqual(str(ev["SUMMARY"]), title)
+        self.assertEqual(ev.decoded("DTSTAMP").utcoffset(), dt.timedelta(0))
 
 
 class StoreTests(unittest.TestCase):

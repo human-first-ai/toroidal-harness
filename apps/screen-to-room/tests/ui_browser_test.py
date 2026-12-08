@@ -32,7 +32,7 @@ URL = f"http://127.0.0.1:{port}/"
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-    ctx = b.new_context(viewport={"width": 1280, "height": 1000})
+    ctx = b.new_context(viewport={"width": 1280, "height": 1000}, timezone_id="America/Chicago")
     pg = ctx.new_page()
     pg.on("console", lambda m: errs.append(("console." + m.type, m.text)) if m.type in ("error", "warning") else None)
     pg.on("pageerror", lambda e: errs.append(("pageerror", str(e))))
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     with pg.expect_download() as dl:
         pg.click("#download-ics")
     ics = pathlib.Path(dl.value.path()).read_text()
-    ok("calendar_file_downloaded", "DTSTART:20261218T183000" in ics and "ATTENDEE" not in ics)
+    ok("calendar_file_downloaded", "DTSTART:20261219T003000Z" in ics and "ATTENDEE" not in ics)
 
     pg.fill("input[name=phone]", "555-0123")
     pg.click("#sms-form button[type=submit]")
