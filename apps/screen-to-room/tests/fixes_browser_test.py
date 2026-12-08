@@ -199,6 +199,9 @@ with sync_playwright() as p:
        and pg.get_attribute("input[name=title]", "aria-invalid") == "true" and "err-title" in pg.get_attribute("input[name=title]", "aria-describedby")
        and active(pg) == "title" and len(store(pg)["plans"]) == before)
     axe(pg, "en_desktop_form_errors")
+    unlinked = pg.evaluate("""() => [...document.querySelectorAll('[id^="err-"]')].map((e) => e.id).filter((id) =>
+        document.querySelectorAll(`input[aria-describedby~="${id}"], textarea[aria-describedby~="${id}"]`).length !== 1)""")
+    ok("every_field_error_is_linked_to_exactly_one_field", unlinked == [], unlinked)
     pg.fill("input[name=title]", "Walk")
     pg.fill("input[name=when1]", "")
     pg.click("#plan-form button[type=submit]")

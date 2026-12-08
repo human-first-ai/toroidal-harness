@@ -93,7 +93,8 @@ class TimeZoneTests(unittest.TestCase):
 class ParityTests(unittest.TestCase):
     def test_invite_text_and_calendar_files_agree_in_many_zones(self):
         now = dt.datetime(2026, 12, 7, 12, 0, tzinfo=dt.timezone.utc)
-        plans = [dict(PLAN, tz=z) for z in ZONES] + [dict(PLAN, tz=z, options=["2026-12-31T23:30"], people=["Ana"], offline_step="phone_call") for z in ZONES[:3]]
+        plans = [dict(PLAN, tz=z) for z in ZONES] + [dict(PLAN, tz=z, options=["2026-12-31T23:30"], people=["Ana"], offline_step="phone_call") for z in ZONES[:3]] \
+            + [dict(PLAN, options=["2026-12-31T23:30"]), {k: v for k, v in PLAN.items() if k not in ("people", "place")}]
         for lang in ("en", "es"):
             with self.subTest(lang=lang):
                 got = node("import {inviteText, ics, zoneLabel} from './core.mjs'; import {merge} from './i18n.mjs'; import {readFileSync} from 'node:fs';"
