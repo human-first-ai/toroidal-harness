@@ -219,7 +219,7 @@ class LaneIsolationTests(unittest.TestCase):
         with self.assertRaises(Exception):
             e.lane = "care_referral"
         with self.assertRaises(LaneIsolationError):
-            PatternEnvelope("fellowship_service", (0.0,), True)
+            PatternEnvelope("unknown_lane", (0.0,), True)
 
     def test_work_in_one_lane_never_moves_another_lanes_state(self):
         nodes = LaneNodes(8, seed=20)
