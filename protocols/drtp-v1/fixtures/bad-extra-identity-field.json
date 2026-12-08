@@ -1,0 +1,14 @@
+{
+  "node_id": "example-personal-edge",
+  "domain_lane": "personal_edge",
+  "privacy_policy": {
+    "raw_text_retention": "local_only_never_uploaded",
+    "transient_contact_ttl_seconds": 0,
+    "dp_sigma": 1.2
+  },
+  "scoring_or_ranking_enabled": false,
+  "screen_to_room_rule": "Each reflection ends with one offline step the person chooses, such as calling a friend.",
+  "member_names": [
+    "[VERIFY]"
+  ]
+}

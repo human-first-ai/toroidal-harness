@@ -1,0 +1,7 @@
+{
+  "node_id": "example-community-service",
+  "domain_lane": "fellowship_service",
+  "privacy_policy": { "raw_text_retention": "local_only_never_uploaded", "transient_contact_ttl_seconds": 0, "dp_sigma": 1.5 },
+  "scoring_or_ranking_enabled": false,
+  "screen_to_room_rule": "Every lookup ends with the next in-person or phone meeting time."
+}

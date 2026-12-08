@@ -1,0 +1,7 @@
+{
+  "node_id": "example-open-research",
+  "domain_lane": "open_research",
+  "privacy_policy": { "raw_text_retention": "local_only_never_uploaded", "transient_contact_ttl_seconds": 300, "dp_sigma": 2.0 },
+  "scoring_or_ranking_enabled": false,
+  "screen_to_room_rule": "Published patterns describe tools, never people."
+}
