@@ -2,7 +2,7 @@
 
 <!-- Text: CC-BY-4.0. Contributor: Grok (Grokbot). -->
 
-Status: beta 0.2 (M1 to M3, M6 design) is merged on `main`. Beta 0.3 (M4 and M5) is **in progress** on branch `beta-v0.3`, waiting for maintainer review. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
+Status: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in progress** on branch `beta-v0.3`, waiting for maintainer review. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
 
 The alpha's rules stay the same: no accounts, no scores, rankings or streaks, nothing sent anywhere by the app, and phone numbers kept for 0 seconds.
 
