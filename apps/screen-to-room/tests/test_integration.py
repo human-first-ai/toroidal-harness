@@ -126,12 +126,19 @@ class PythonJavaScriptParityTests(unittest.TestCase):
         plans = sample["plans"] + [
             dict(sample["plans"][0], title="Tea, cake; talk", options=["2026-02-28T23:45"], duration_minutes=30),
             dict(sample["plans"][0], title="🍝 " * 30 + "folded", place="Home; the blue door 🚪", options=["2026-07-04T09:30"])]
+        plans += [dict(sample["plans"][0], people=["Ana"]), dict(sample["plans"][0], people=["Ana", "Ben 🌻", "Cara"]),
+                  dict(sample["plans"][1], people=["Dee", "Eli"], options=["2026-12-31T00:00"])]
         now = dt.datetime(2026, 12, 7, 12, 0, 0, tzinfo=dt.timezone.utc)
-        got = self.js("import {inviteText, ics} from './core.mjs';"
-                      f"const ps = {json.dumps(plans)};"
-                      "console.log(JSON.stringify(ps.map(p => [inviteText(p), ics(p, 0, new Date(Date.UTC(2026,11,7,12,0,0)))])))")
-        want = [[invite.invite_text(p), invite.ics(p, 0, now=now, tz=ZoneInfo("America/Chicago"))] for p in plans]
-        self.assertEqual(got, want)
+        for lang in ("en", "es"):
+            with self.subTest(lang=lang):
+                got = self.js("import {inviteText, ics} from './core.mjs'; import {merge} from './i18n.mjs';"
+                              "import {readFileSync} from 'node:fs';"
+                              "const rd = (l) => JSON.parse(readFileSync(`./i18n/${l}.json`, 'utf8'));"
+                              f"const S = merge(rd('en'), rd('{lang}'));"
+                              f"const ps = {json.dumps(plans)};"
+                              "console.log(JSON.stringify(ps.map(p => [inviteText(p, S), ics(p, 0, new Date(Date.UTC(2026,11,7,12,0,0)))])))")
+                want = [[invite.invite_text(p, lang), invite.ics(p, 0, now=now, tz=ZoneInfo("America/Chicago"))] for p in plans]
+                self.assertEqual(got, want)
 
 
 if __name__ == "__main__":
