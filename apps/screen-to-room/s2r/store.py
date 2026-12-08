@@ -9,7 +9,7 @@ import pathlib
 import tempfile
 
 from . import vault
-from .records import PLAN_V, REFLECTION_V, RecordError, check
+from .records import KEEPSAKE_V, PLAN_V, REFLECTION_V, RecordError, check, new_id
 
 DEFAULT_DIR = pathlib.Path(os.environ.get("XDG_DATA_HOME", pathlib.Path.home() / ".local" / "share")) / "screen-to-room"
 
@@ -45,19 +45,25 @@ class Store:
         data = json.loads(self.path.read_text())
         if vault.is_envelope(data):
             data, self._key = vault.open_envelope(data, self._need_passphrase())
-        if not isinstance(data, dict) or set(data) != {"version", "plans", "reflections"} or data["version"] != 1:
+        # Beta 0.4: an optional "keepsakes" list (woven-thread keepsakes, see schemas/keepsake.schema.json).
+        if not isinstance(data, dict) or set(data) - {"keepsakes"} != {"version", "plans", "reflections"} or data["version"] != 1:
             raise RecordError("unrecognised store format")
-        for p in data["plans"]:
-            check(PLAN_V, p, "plan")
-        for r in data["reflections"]:
-            check(REFLECTION_V, r, "reflection")
+        self._check(data)
         return data
 
-    def save(self, data):
+    @staticmethod
+    def _check(data):
         for p in data["plans"]:
             check(PLAN_V, p, "plan")
         for r in data["reflections"]:
             check(REFLECTION_V, r, "reflection")
+        if not isinstance(data.get("keepsakes", []), list):
+            raise RecordError("unrecognised store format")
+        for k in data.get("keepsakes", []):
+            check(KEEPSAKE_V, k, "keepsake")
+
+    def save(self, data):
+        self._check(data)
         self.dir.mkdir(parents=True, exist_ok=True)
         os.chmod(self.dir, 0o700)
         encrypt = self.is_encrypted() if self._encrypt is None else self._encrypt
@@ -111,11 +117,21 @@ class Store:
                 return p
         raise RecordError(f"no plan with id {plan_id}")
 
-    def set_status(self, plan_id, status):
+    def set_status(self, plan_id, status, today=None):
+        """Beta 0.4: "happened" also weaves a keepsake for the plan (once); going back to "planned"
+        (undo) removes that keepsake again."""
+        from . import keepsake
+        import datetime as dt
         data = self.load()
         for p in data["plans"]:
             if p["id"] == plan_id:
                 p["status"] = status
+                ks = [k for k in data.get("keepsakes", []) if k.get("plan_id") != plan_id]
+                mine = [k for k in data.get("keepsakes", []) if k.get("plan_id") == plan_id]
+                if status == "happened":
+                    ks += mine or [keepsake.keepsake_for(p, new_id(), today or dt.date.today().isoformat())]
+                if ks or "keepsakes" in data:
+                    data["keepsakes"] = ks
                 self.save(data)
                 return p
         raise RecordError(f"no plan with id {plan_id}")

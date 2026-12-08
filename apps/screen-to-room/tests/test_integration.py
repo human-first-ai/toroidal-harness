@@ -41,13 +41,13 @@ class CliFlowTests(unittest.TestCase):
         pid = r.stdout.split()[1].rstrip(":")
         r = run(["invite", pid, "--ics", str(self.d / "lunch.ics"), "--sms"], self.d, stdin="555-0142\n")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("When: Tue Dec 15, 12:00 PM (45 min)", r.stdout)
+        self.assertIn("When: Tue Dec 15, 2026, 12:00 PM (45 min)\nTime zone: Chicago (UTC-6)\nLet me know if that works for you.", r.stdout)
         self.assertIn("sms:5550142?body=", r.stdout)
         self.assertIn("contact purged: True", r.stdout)
         for f in self.d.iterdir():
             if f.suffix == ".json":
                 self.assertNotIn("0142", f.read_text(), f.name)
-        self.assertIn("DTSTART:20261215T180000Z", (self.d / "lunch.ics").read_text())  # 12:00 CST
+        self.assertIn("DTSTART;TZID=America/Chicago:20261215T120000", (self.d / "lunch.ics").read_text())  # 12:00 CST
         r = run(["invite", pid, "--sms", "--platform", "ios"], self.d, stdin="555-0142\n")
         self.assertIn("sms:5550142&body=", r.stdout)
         self.assertEqual(run(["done", pid], self.d).returncode, 0)
@@ -137,7 +137,7 @@ class PythonJavaScriptParityTests(unittest.TestCase):
                               f"const S = merge(rd('en'), rd('{lang}'));"
                               f"const ps = {json.dumps(plans)};"
                               "console.log(JSON.stringify(ps.map(p => [inviteText(p, S), ics(p, 0, new Date(Date.UTC(2026,11,7,12,0,0)))])))")
-                want = [[invite.invite_text(p, lang), invite.ics(p, 0, now=now, tz=ZoneInfo("America/Chicago"))] for p in plans]
+                want = [[invite.invite_text(p, lang, tz="America/Chicago"), invite.ics(p, 0, now=now, tz=ZoneInfo("America/Chicago"))] for p in plans]
                 self.assertEqual(got, want)
 
 

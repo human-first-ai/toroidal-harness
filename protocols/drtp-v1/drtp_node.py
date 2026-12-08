@@ -24,6 +24,10 @@
 #   * At that fixed point, |z* - origin|_inf <= step * (1 - kappa) / kappa.
 #   * With alpha < gamma (strictly; for example alpha = 0.008, gamma = 0.012) the origin stays within alpha * B / (gamma - alpha) of zero, where
 #     B = step * (1 - kappa) / kappa, for any number of cycles. alpha >= gamma is refused.
+#   * v1.2 (2026-12-08): non-finite inputs, starting points and origin batches are refused. In v1.1
+#     a single NaN input made the origin NaN for every later cycle. forward() now raises if any
+#     input fails to settle within its step budget, instead of updating the origin from an
+#     unsettled point.
 # What this file does NOT claim: anything about people, sycophancy, drift in language models,
 # or privacy levels. See README.md for open hypotheses.
 
@@ -89,6 +93,8 @@ class ContinuousToroidalMirror:
         x = np.asarray(x, dtype=float)
         if x.shape != (self.input_dim,):
             raise ValueError(f"input must have shape ({self.input_dim},)")
+        if not np.all(np.isfinite(x)):
+            raise ValueError("input must be finite (no NaN or infinity)")
         return self.U @ x
 
     def step_map(self, z, x=None, origin=None):
@@ -102,6 +108,8 @@ class ContinuousToroidalMirror:
         Returns (z, steps_taken, converged)."""
         L = self.lipschitz()
         z = self.origin.copy() if z0 is None else np.array(z0, dtype=float)
+        if z.shape != (self.dim,) or not np.all(np.isfinite(z)):
+            raise ValueError(f"starting point must be a finite vector of shape ({self.dim},)")
         for k in range(1, max_steps + 1):
             z_new = self.step_map(z, x)
             if L / (1.0 - L) * np.linalg.norm(z_new - z) < tol:
@@ -111,13 +119,19 @@ class ContinuousToroidalMirror:
 
     def update_origin(self, z_batch):
         """Once-per-cycle origin update: o <- (1 - gamma) o + alpha * mean(z)."""
-        m = np.atleast_2d(z_batch).mean(axis=0)
+        z_batch = np.atleast_2d(np.asarray(z_batch, dtype=float))
+        if z_batch.shape[1] != self.dim or not np.all(np.isfinite(z_batch)):
+            raise ValueError("origin update needs finite states of the layer's dimension")
+        m = z_batch.mean(axis=0)
         self.origin = (1.0 - self.gamma) * self.origin + self.alpha * m
         return self.origin
 
     def forward(self, x_batch, max_steps=500, tol=1e-6):
         x_batch = np.atleast_2d(x_batch)
-        out = np.stack([self.settle(x, max_steps=max_steps, tol=tol)[0] for x in x_batch])
+        results = [self.settle(x, max_steps=max_steps, tol=tol) for x in x_batch]
+        if not all(ok for _, _, ok in results):
+            raise RuntimeError("an input did not settle within max_steps; origin left unchanged")
+        out = np.stack([z for z, _, _ in results])
         self.update_origin(out)
         return out
 

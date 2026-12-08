@@ -4,6 +4,8 @@
 # Beta 0.2 (Grok (Grokbot), 2026-12-08): encryption-at-rest, offline/installable (PWA) and
 # accessibility (axe-core, keyboard, screen-reader names) browser tests.
 # Beta 0.3 (2026-12-08): translation (pseudo-locale, Spanish layout and axe) and group-plan tests.
+# Beta 0.4 pass (2026-12-08): DRTP drift/equilibrium suite (runs with the DRTP tests) and the
+# "what's in my hands" reflection + writing timer browser test.
 name: Tests
 
 on:
@@ -51,8 +53,8 @@ jobs:
       - name: Screen-to-Room unit and integration tests (includes Python/JavaScript parity)
         run: python -m unittest discover -s apps/screen-to-room/tests -v
 
-      - name: Web page logic, encryption, translation and group tests (Node)
-        run: node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs
+      - name: Web page logic, encryption, translation, group, time zone, backup, share-link and keepsake tests (Node)
+        run: node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs apps/screen-to-room/tests/beta04.test.mjs
 
   browser:
     name: Headless browser (legacy pages + Screen-to-Room UI)
@@ -119,6 +121,15 @@ jobs:
 
       - name: Screen-to-Room group plans, up to 6 people (iPhone + Pixel; fails the job if any check fails)
         run: python apps/screen-to-room/tests/group_browser_test.py
+
+      - name: Screen-to-Room reflection questions and writing timer (encryption, erase, pseudo-locale, Spanish 320 px, axe; fails the job if any check fails)
+        run: python apps/screen-to-room/tests/reflect_browser_test.py
+
+      - name: Screen-to-Room beta 0.4 fixes (time zones, calendar files, undo, form errors, 200% zoom, timer pause, contrast, axe en+es; fails the job if any check fails)
+        run: python apps/screen-to-room/tests/fixes_browser_test.py
+
+      - name: Screen-to-Room backups, share links and keepsakes (two browsers, lock, erase, axe en+es at 320 px; fails the job if any check fails)
+        run: python apps/screen-to-room/tests/sharing_browser_test.py
 
       - name: Upload screenshots
         if: always()

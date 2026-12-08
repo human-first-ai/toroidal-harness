@@ -14,14 +14,16 @@
 | `examples/` | Three manifests that must pass (personal edge, community service, open research). All sample data |
 | `fixtures/bad-*.json` | Nine manifests that must fail, each for one named reason |
 | `fixtures/spec-v1-original.schema.json` | The spec's schema, unchanged, kept only so a test can show the two gaps below |
+| `lanes.py` | Lane isolation: one layer and origin per lane, lane-tagged patterns, and the flow policy (v1.2) |
 | `tests/test_drtp.py` | 22 tests, standard-library `unittest` |
+| `tests/test_drift_equilibrium.py` | 19 tests: determinism, kappa sweep, long runs, recovery, input sensitivity, lane isolation, v1.2 fixes. Prints its measurements at the end |
 
 ## Run
 
 ```bash
 cd protocols/drtp-v1
 python3 -m pip install numpy jsonschema      # tested with numpy 2.5.5, jsonschema 4.26.0, Python 3.13
-python3 -m unittest discover -s tests -v     # about 30 s, mostly the 20,000-cycle origin test
+python3 -m unittest discover -s tests -v     # 41 tests, about 110 s (mostly the long-run tests)
 python3 validate_manifest.py examples/*.json fixtures/bad-*.json
 ```
 
@@ -36,6 +38,27 @@ python3 validate_manifest.py examples/*.json fixtures/bad-*.json
 - **Fixed point stays near the origin:** `|z* - o| <= s(1-k)/k` per coordinate.
 - **Origin rule.** The constructor refuses `alpha >= gamma`. With `alpha < gamma` the origin stayed within the bound `alpha*B/(gamma-alpha)` for 20,000 cycles under a persistent biased input, at (0.008, 0.012) and (0.009, 0.010). With `alpha > gamma` (0.015, 0.010, allowed only with `allow_unsafe=True`) it grew more than tenfold.
 - **Pattern export.** Clipped updates have L2 norm at most `clip_norm`; added noise has standard deviation `clip_norm * noise_multiplier` (0.600 ± 0.006 on 200,000 samples).
+
+## Drift and equilibrium measurements (v1.2, 2026-12-08)
+
+All numbers come from `tests/test_drift_equilibrium.py` at its fixed seeds, dimension 8, and default step 0.25.
+
+| Property | Result |
+|---|---|
+| Determinism | Same seed: bit-identical weights, outputs and origin over 50 cycles. Seeded pattern export repeats exactly. Different seeds give different layers. |
+| Kappa sweep | 13 values from 0.201 to 1.0, 40 random cases each (520 total). All converged; worst error against an independent 1e-13 reference was 8.0e-7, under the 1e-6 tolerance. The most steps needed ranged from 141 at kappa 0.201 to 1 at kappa 1.0. kappa ≤ 0.2 (L ≥ 1) is refused. |
+| Long run | 10,000 cycles of random inputs scaled up to 1e6: every state finite. The largest origin coordinate was 0.319, inside the proven bound of 0.929. The largest offset from the origin was 0.462, inside the bound of 0.464. |
+| No ratchet | 50,000 cycles of one persistent input: the origin did not move at all (change 0.0) between cycle 25,000 and cycle 50,000. |
+| Recovery | A state kicked by up to 1,000 returns to the same fixed point within 9.0e-13. An origin kicked to the edge of its bound (0.929) fell to 0.055 after 1,000 cycles, 4.6e-6 after 5,000 and 3.3e-11 after 10,000; it was within one millionth of the kick after 5,678 cycles. This recovery rate is measured, not proven. The proof covers boundedness only. |
+| Input sensitivity | After 5,000 cycles of origin drift, 300 input pairs (1e-4 to about 1 apart) all gave distinct outputs. The output-to-input distance ratio ran from 0.087 up to at most the bound of 0.867. |
+| Lane isolation | `community_service` and `care_referral` never flow into each other, noised or not. Of 32 lane, target and noise combinations, 11 are allowed: a pattern stays in its own lane, or goes to `open_research` if it was noised with a multiplier of at least 1.0. One bad pattern refuses the whole batch. 10,000 cycles in one lane left the other three lanes' origins and weights bit-identical. |
+
+## Bugs found by these tests and fixed in v1.2
+
+1. **One non-finite input poisoned the origin for good.** In v1.1, a single NaN input made the origin NaN, and every later cycle stayed NaN. v1.2 refuses non-finite inputs, starting points and origin batches, and leaves the origin unchanged.
+2. **`forward()` ignored non-convergence.** If an input ran out of steps, v1.1 still updated the origin from the unsettled point, with no warning. v1.2 raises `RuntimeError` and leaves the origin unchanged. With the default budget of 500 steps this never happened in the sweep (worst case 141 steps), so it only matters for callers who pass a small budget.
+
+The lane rule is a software check, not a cryptographic one: anyone who builds an envelope by hand can write any lane into it. `[VERIFY]` if lanes ever cross a trust boundary.
 
 ## Spec findings and their status in v1.1
 

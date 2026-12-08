@@ -7,9 +7,13 @@
 import datetime as dt
 import functools
 import json
+import os
 import re
+import unicodedata
 import urllib.parse
+from zoneinfo import ZoneInfo
 
+from . import __version__
 from .paths import WEB_DIR
 
 LANGUAGES = ("en", "es")
@@ -36,15 +40,86 @@ def fmt(template, **values):
 STEP_WORDS = {k: strings("en")[f"step.{k}"] for k in ("in_person", "phone_call")}
 
 
-def human_time(option, lang="en"):
+def human_time(option, lang="en", with_year=False):
     S = strings(lang)
     t = dt.datetime.strptime(option, "%Y-%m-%dT%H:%M")
     if S["time.clock"] == "24h":
         clock = f"{t.hour}:{t.minute:02d}"
     else:
         clock = f"{t.hour % 12 or 12}:{t.minute:02d} {S['time.am'] if t.hour < 12 else S['time.pm']}"
-    return fmt(S["time.pattern"], wd=S["time.days"][(t.weekday() + 1) % 7], mon=S["time.months"][t.month - 1],
-               d=t.day, time=clock)
+    return fmt(S["time.pattern_year" if with_year else "time.pattern"], wd=S["time.days"][(t.weekday() + 1) % 7],
+               mon=S["time.months"][t.month - 1], d=t.day, y=t.year, time=clock)
+
+
+# ---- time zones (beta 0.4; mirrors web/core.mjs) ------------------------------------------------
+ZONE = re.compile(r"^(?:UTC|[A-Za-z]+(?:/[A-Za-z0-9_+-]+){1,2})$")
+UTC = dt.timezone.utc
+
+
+def valid_zone(tz):
+    if not isinstance(tz, str) or len(tz) > 64 or not ZONE.match(tz):
+        return False
+    try:
+        ZoneInfo(tz)
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def device_zone():
+    """This computer's IANA zone: $TZ if it names one, else the /etc/localtime link, else UTC."""
+    env = os.environ.get("TZ", "").lstrip(":")
+    if valid_zone(env):
+        return env
+    try:
+        target = os.path.realpath("/etc/localtime")
+        name = target.split("zoneinfo/", 1)[1] if "zoneinfo/" in target else ""
+        if valid_zone(name):
+            return name
+    except OSError:
+        pass
+    return "UTC"
+
+
+def safe_zone(tz):
+    return tz if valid_zone(tz) else device_zone()
+
+
+def zone_offset(tz, ms):
+    """UTC offset in minutes of zone `tz` at instant `ms` (milliseconds since 1970)."""
+    off = dt.datetime.fromtimestamp(ms / 1000, UTC).astimezone(ZoneInfo(tz)).utcoffset()
+    return int(off.total_seconds() // 60)
+
+
+def zone_instant(option, tz):
+    """Wall-clock time in zone `tz` -> instant in ms (fold=0, the same rule as core.mjs)."""
+    local = dt.datetime.strptime(option, "%Y-%m-%dT%H:%M").replace(tzinfo=ZoneInfo(tz))
+    return int(local.astimezone(UTC).timestamp()) * 1000
+
+
+def offset_label(minutes):
+    if not minutes:
+        return "UTC"
+    a = abs(minutes)
+    return f"UTC{'-' if minutes < 0 else '+'}{a // 60}" + (f":{a % 60:02d}" if a % 60 else "")
+
+
+def zone_label(tz, options, lang="en"):
+    offs = []
+    for o in options:
+        lab = offset_label(zone_offset(tz, zone_instant(o, tz)))
+        if lab not in offs:
+            offs.append(lab)
+    offs = " / ".join(offs)
+    city = tz.split("/")[-1].replace("_", " ") if "/" in tz and not tz.startswith("Etc/") else ""
+    return fmt(strings(lang)["time.zone"], city=city, offset=offs) if city else offs
+
+
+def file_slug(title):
+    """A file name from a title: accents folded to plain letters, "plan" if nothing is left."""
+    s = re.sub(r"[\u0300-\u036f]", "", unicodedata.normalize("NFKD", str(title or ""))).lower()
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")[:60].rstrip("-")
+    return s or "plan"
 
 
 def join_names(names, lang="en"):
@@ -58,23 +133,30 @@ def parse_people(text):
     return [p.strip() for p in re.split(r"[,;\n]", text or "") if p.strip()]
 
 
-def invite_text(plan, lang="en"):
+def invite_text(plan, lang="en", tz=None):
     S = strings(lang)
+    tz = tz or safe_zone(plan.get("tz"))
     people = plan.get("people") or []
     group = len(people) > 1
+    opts = plan["options"]
+    one = len(opts) == 1
     lines = []
     if people:
         lines.append(fmt(S["invite.hello"], names=join_names(people, lang)))
-    lines.append(fmt(S["invite.ask"], title=plan["title"], step=S[f"step.{plan['offline_step']}"]))
+    ask = "invite.ask_call" if plan["offline_step"] == "phone_call" else "invite.ask"
+    lines.append(fmt(S[ask], title=plan["title"], step=S[f"step.{plan['offline_step']}"]))
     if plan.get("place"):
         lines.append(fmt(S["invite.where"], place=plan["place"]))
-    opts = plan["options"]
-    if len(opts) == 1:
-        lines.append(fmt(S["invite.when"], time=human_time(opts[0], lang), minutes=plan["duration_minutes"]))
+    if one:
+        lines.append(fmt(S["invite.when"], time=human_time(opts[0], lang, True), minutes=plan["duration_minutes"]))
     else:
         lines.append(fmt(S["invite.any_group" if group else "invite.any"], minutes=plan["duration_minutes"]))
-        lines += [f"  {i + 1}. {human_time(o, lang)}" for i, o in enumerate(opts)]
-    lines.append(S["invite.reply_group" if group else "invite.reply"])
+        lines += [f"  {i + 1}. {human_time(o, lang, True)}" for i, o in enumerate(opts)]
+    lines.append(fmt(S["invite.zone"], zone=zone_label(tz, opts, lang)))
+    if one:
+        lines.append(S["invite.reply_one_group" if group else "invite.reply_one"])
+    else:
+        lines.append(S["invite.reply_group" if group else "invite.reply"])
     return "\n".join(lines)
 
 
@@ -97,25 +179,77 @@ def fold(line):
     return "\r\n ".join(out)
 
 
-def ics(plan, option_index=0, now=None, tz=None):
+def _wall_stamp(ms, off):
+    return (dt.datetime.fromtimestamp(ms / 1000, UTC) + dt.timedelta(minutes=off)).strftime("%Y%m%dT%H%M%S")
+
+
+def _ics_offset(m):
+    return f"{'-' if m < 0 else '+'}{abs(m) // 60:02d}{abs(m) % 60:02d}"
+
+
+def _utc_ms(year, month=1, day=1):
+    return int(dt.datetime(year, month, day, tzinfo=UTC).timestamp()) * 1000
+
+
+def zone_transitions(tz, year):
+    """Clock changes in zone `tz` during `year`, to the minute (same search as core.mjs)."""
+    out, day, end = [], 86400000, _utc_ms(year + 1)
+    prev = zone_offset(tz, _utc_ms(year))
+    t = _utc_ms(year)
+    while t < end:
+        nxt = min(t + day, end)
+        o = zone_offset(tz, nxt)
+        if o != prev:
+            lo, hi = t, nxt
+            while hi - lo > 60000:
+                mid = lo + ((hi - lo) // 120000) * 60000
+                if zone_offset(tz, mid) == prev:
+                    lo = mid
+                else:
+                    hi = mid
+            out.append({"at": hi, "from": prev, "to": o})
+            prev = o
+        t += day
+    return out
+
+
+def vtimezone(tz, year):
+    tr, first = zone_transitions(tz, year), zone_offset(tz, _utc_ms(year))
+    kind0 = "DAYLIGHT" if tr and tr[0]["to"] < tr[0]["from"] else "STANDARD"
+    lines = ["BEGIN:VTIMEZONE", f"TZID:{tz}", f"BEGIN:{kind0}", "DTSTART:19700101T000000",
+             f"TZOFFSETFROM:{_ics_offset(first)}", f"TZOFFSETTO:{_ics_offset(first)}", f"END:{kind0}"]
+    for x in tr:
+        k = "DAYLIGHT" if x["to"] > x["from"] else "STANDARD"
+        lines += [f"BEGIN:{k}", f"DTSTART:{_wall_stamp(x['at'], x['from'])}", f"TZOFFSETFROM:{_ics_offset(x['from'])}",
+                  f"TZOFFSETTO:{_ics_offset(x['to'])}", f"END:{k}"]
+    lines.append("END:VTIMEZONE")
+    return lines
+
+
+def prodid():
+    return f"PRODID:-//human-first-ai//screen-to-room {'.'.join(__version__.split('.')[:2])}//EN"
+
+
+def ics(plan, option_index=0, now=None, tz=None, description=""):
     """A minimal iCalendar file (RFC 5545) for one option, with no attendees and no contact
-    details. Times are entered as local wall-clock times in `tz` (default: this computer's
-    time zone) and written in UTC (`...Z`), so every calendar app reads the same instant."""
-    local = dt.datetime.strptime(plan["options"][option_index], "%Y-%m-%dT%H:%M")
-    local = local.replace(tzinfo=tz) if tz is not None else local.astimezone()
-    start = local.astimezone(dt.timezone.utc)
-    end = start + dt.timedelta(minutes=plan["duration_minutes"])
-    stamp = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    f = "%Y%m%dT%H%M%SZ"
-    lines = [
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//human-first-ai//screen-to-room 0.1//EN",
-        "BEGIN:VEVENT",
-        f"UID:{plan['id']}-{option_index}@screen-to-room.invalid",
-        f"DTSTAMP:{stamp}", f"DTSTART:{start.strftime(f)}", f"DTEND:{end.strftime(f)}",
-        f"SUMMARY:{_ics_escape(plan['title'])}",
-    ]
+    details. Beta 0.4: times carry the plan's own time zone (TZID plus a VTIMEZONE; `tz` overrides,
+    then plan["tz"], then this computer's zone), and DESCRIPTION holds the invite text if given."""
+    if tz is not None and not isinstance(tz, str):
+        tz = tz.key  # a ZoneInfo
+    tz = tz or safe_zone(plan.get("tz"))
+    option = plan["options"][option_index]
+    start = zone_instant(option, tz)
+    end = start + plan["duration_minutes"] * 60000
+    stamp = (now or dt.datetime.now(UTC)).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", prodid(), "CALSCALE:GREGORIAN", *vtimezone(tz, int(option[:4])),
+             "BEGIN:VEVENT", f"UID:{plan['id']}-{option_index}@screen-to-room.invalid", f"DTSTAMP:{stamp}",
+             f"DTSTART;TZID={tz}:{_wall_stamp(start, zone_offset(tz, start))}",
+             f"DTEND;TZID={tz}:{_wall_stamp(end, zone_offset(tz, end))}",
+             f"SUMMARY:{_ics_escape(plan['title'])}"]
     if plan.get("place"):
         lines.append(f"LOCATION:{_ics_escape(plan['place'])}")
+    if description:
+        lines.append(f"DESCRIPTION:{_ics_escape(description)}")
     lines += ["END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(fold(line) for line in lines) + "\r\n"
 

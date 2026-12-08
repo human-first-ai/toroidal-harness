@@ -17,7 +17,7 @@
 <body>
   <header>
     <div class="top">
-      <h1><span data-i18n="app.name">Screen-to-Room</span> <span class="tag" data-i18n="app.tag">beta 0.3 preview</span></h1>
+      <h1><span data-i18n="app.name">Screen-to-Room</span> <span class="tag" data-i18n="app.tag">beta 0.4 preview</span></h1>
       <label class="lang"><span data-i18n="lang.label">Language</span>
         <select id="lang-select">
           <option value="en" lang="en">English</option>
@@ -25,8 +25,8 @@
         </select></label>
     </div>
     <p class="lede" data-i18n="app.lede">Let the software handle the logistics. Spend the time with the people.</p>
-    <p class="privacy" id="node-status" role="status" data-i18n="node.checking">Checking this device's rules…</p>
-    <p class="hint" id="offline-status" role="status"></p>
+    <p class="privacy" id="node-status" data-i18n="node.checking">Checking this device's rules…</p>
+    <p class="hint" id="offline-status"></p>
   </header>
 
   <main id="main">
@@ -34,7 +34,7 @@
       <h2 id="h-lock" tabindex="-1" data-i18n="lock.heading">Locked</h2>
       <p class="hint" data-i18n="lock.hint">Your plans in this browser are encrypted with a passphrase.</p>
       <form id="unlock-form" novalidate>
-        <label><span data-i18n="lock.passphrase">Passphrase</span> <input name="passphrase" type="password" autocomplete="current-password" required></label>
+        <label><span data-i18n="lock.passphrase">Passphrase</span> <input name="passphrase" type="password" autocomplete="current-password" required aria-describedby="unlock-error"></label>
         <button type="submit" data-i18n="lock.unlock">Unlock</button>
         <p class="error" id="unlock-error" role="alert"></p>
       </form>
@@ -43,23 +43,46 @@
     </section>
 
     <div id="app-sections">
+    <section id="link-panel" aria-labelledby="h-link" hidden>
+      <h2 id="h-link" tabindex="-1" data-i18n="link.heading">Opened from a link</h2>
+      <p id="link-intro"></p>
+      <div id="link-body"></div>
+      <div class="row" id="link-actions">
+        <button type="button" id="link-accept"></button>
+        <button type="button" id="link-dismiss" class="secondary" data-i18n="link.dismiss">Don't save</button>
+      </div>
+      <div id="link-reply" hidden>
+        <label><span data-i18n="link.reply_label">Reply link</span> <input id="link-reply-url" readonly></label>
+        <button type="button" id="link-reply-copy" data-i18n="share.copy">Copy link</button>
+      </div>
+      <p class="hint" id="link-status" role="status"></p>
+    </section>
+
     <section aria-labelledby="h-plan">
       <h2 id="h-plan" tabindex="-1" data-i18n="plan.heading">1. Plan something offline</h2>
       <form id="plan-form" novalidate>
-        <label><span data-i18n="plan.title">What is it?</span> <input name="title" maxlength="120" required data-i18n-placeholder="plan.title_ph" placeholder="Coffee and a walk"></label>
+        <label><span data-i18n="plan.title">What is it?</span> <input name="title" required aria-describedby="title-count err-title" data-i18n-placeholder="plan.title_ph" placeholder="Coffee and a walk"></label>
+        <p class="hint count" id="title-count"></p>
+        <p class="field-error" id="err-title"></p>
         <fieldset>
           <legend data-i18n="plan.kind">How will you meet?</legend>
           <label class="inline"><input type="radio" name="kind" value="in_person" checked> <span data-i18n="plan.in_person">In person</span></label>
           <label class="inline"><input type="radio" name="kind" value="phone_call"> <span data-i18n="plan.phone_call">Phone call</span></label>
         </fieldset>
-        <label><span data-i18n="plan.place">Where (optional)</span> <input name="place" maxlength="120" data-i18n-placeholder="plan.place_ph" placeholder="The park by the library"></label>
-        <label><span data-i18n="plan.people">Who is coming? (optional: first names or nicknames, up to 6, separated by commas)</span> <input name="people" maxlength="300" autocomplete="off" data-i18n-placeholder="plan.people_ph" placeholder="Ana, Ben"></label>
+        <label><span data-i18n="plan.place">Where (optional)</span> <input name="place" maxlength="120" aria-describedby="err-place" data-i18n-placeholder="plan.place_ph" placeholder="The park by the library"></label>
+        <p class="field-error" id="err-place"></p>
+        <label><span data-i18n="plan.people">Who is coming? (optional: first names or nicknames, up to 6, separated by commas)</span> <input name="people" maxlength="300" autocomplete="off" aria-describedby="err-people" data-i18n-placeholder="plan.people_ph" placeholder="Ana, Ben"></label>
+        <p class="field-error" id="err-people"></p>
         <div class="times">
-          <label><span data-i18n="plan.when1">Time option 1</span> <input type="datetime-local" name="when1" required></label>
-          <label><span data-i18n="plan.when2">Time option 2 (optional)</span> <input type="datetime-local" name="when2"></label>
-          <label><span data-i18n="plan.when3">Time option 3 (optional)</span> <input type="datetime-local" name="when3"></label>
+          <div><label><span data-i18n="plan.when1">Time option 1</span> <input type="datetime-local" name="when1" required aria-describedby="err-when1"></label>
+          <p class="field-error" id="err-when1"></p></div>
+          <div><label><span data-i18n="plan.when2">Time option 2 (optional)</span> <input type="datetime-local" name="when2" aria-describedby="err-when2"></label>
+          <p class="field-error" id="err-when2"></p></div>
+          <div><label><span data-i18n="plan.when3">Time option 3 (optional)</span> <input type="datetime-local" name="when3" aria-describedby="err-when3"></label>
+          <p class="field-error" id="err-when3"></p></div>
         </div>
-        <label><span data-i18n="plan.minutes">How long (minutes)</span> <input type="number" name="minutes" min="15" max="480" step="15" value="60"></label>
+        <label><span data-i18n="plan.minutes">How long (minutes)</span> <input type="number" name="minutes" min="15" max="480" step="15" value="60" aria-describedby="err-minutes"></label>
+        <p class="field-error" id="err-minutes"></p>
         <button type="submit" data-i18n="plan.save">Save plan</button>
         <p class="error" id="plan-error" role="alert"></p>
       </form>
@@ -72,13 +95,38 @@
       <p class="hint" id="plans-status" role="status"></p>
     </section>
 
+    <section aria-labelledby="h-loom">
+      <h2 id="h-loom" tabindex="-1" data-i18n="loom.heading">Your loom</h2>
+      <p class="hint" data-i18n="loom.hint">When a plan happens, a woven thread is made from it and kept here, on this device only. No counts, streaks or scores.</p>
+      <ul id="loom" class="loom"></ul>
+    </section>
+
+    <section id="keepsake-panel" aria-labelledby="h-keepsake" hidden>
+      <h2 id="h-keepsake" tabindex="-1" data-i18n="keepsake.heading">Keepsake</h2>
+      <figure id="keepsake-figure"></figure>
+      <form id="note-form" novalidate>
+        <label><span data-i18n="keepsake.note">A private note (optional, never shared)</span> <textarea name="note" rows="2" maxlength="500"></textarea></label>
+        <button type="submit" data-i18n="keepsake.save_note">Save note</button>
+      </form>
+      <h3 data-i18n="keepsake.cosign_heading">Co-sign with someone who was there (optional)</h3>
+      <p class="hint" data-i18n="keepsake.cosign_hint">Make a link and send it yourself to someone who was there. If they sign it, you both keep a copy signed by both devices. There is no server and no public record, and the note is never included.</p>
+      <p id="keepsake-sigs"></p>
+      <button type="button" id="cosign-make" class="secondary" data-i18n="keepsake.make_link">Make co-sign link</button>
+      <div id="cosign-out" hidden>
+        <label><span data-i18n="keepsake.link_label">Co-sign link</span> <input id="cosign-url" readonly></label>
+        <button type="button" id="cosign-copy" data-i18n="share.copy">Copy link</button>
+      </div>
+      <p class="hint" id="keepsake-status" role="status"></p>
+      <button type="button" id="keepsake-close" class="secondary" data-i18n="keepsake.close">Close</button>
+    </section>
+
     <section id="invite-panel" aria-labelledby="h-invite" hidden>
       <h2 id="h-invite" tabindex="-1" data-i18n="invite.heading">3. Invite</h2>
       <textarea id="invite-text" rows="7" readonly data-i18n-aria-label="invite.text_label" aria-label="Invite text"></textarea>
-      <div class="row">
+      <div class="row" id="ics-row">
         <button type="button" id="copy-invite" data-i18n="invite.copy">Copy text</button>
-        <button type="button" id="download-ics" data-i18n="invite.ics">Download calendar file</button>
       </div>
+      <p class="hint" id="ics-hint" data-i18n="invite.ics_hint" hidden>One calendar file per time option. Add the one everyone picks.</p>
       <form id="sms-form" novalidate>
         <label><span data-i18n="sms.label">Send by text: one number, or up to 6 separated by commas (used once, then cleared; never saved)</span>
           <input name="phone" type="tel" autocomplete="off" placeholder="555-0123, 555-0124" aria-describedby="sms-group-note"></label>
@@ -86,6 +134,17 @@
         <button type="submit" data-i18n="sms.open">Open in messages</button>
         <p class="hint" id="sms-status" role="status"></p>
       </form>
+      <div class="share">
+        <h3 data-i18n="share.heading">Share as a link</h3>
+        <p class="hint" data-i18n="share.hint">The plan travels inside the link, after the # sign, which browsers do not send to any server. Whoever opens it sees a preview and decides whether to save it.</p>
+        <label class="inline"><input type="checkbox" id="share-names"> <span data-i18n="share.names">Include names in the link</span></label>
+        <button type="button" id="share-make" class="secondary" data-i18n="share.make">Make link</button>
+        <div id="share-out" hidden>
+          <label><span data-i18n="share.link_label">Link to this plan</span> <input id="share-url" readonly></label>
+          <button type="button" id="share-copy" data-i18n="share.copy">Copy link</button>
+        </div>
+        <p class="hint" id="share-status" role="status"></p>
+      </div>
     </section>
 
     <section id="reflect-panel" aria-labelledby="h-reflect" hidden>
@@ -94,7 +153,26 @@
       <form id="reflect-form" novalidate>
         <label><span data-i18n="reflect.noticed">What did you notice?</span> <textarea name="noticed" rows="2" maxlength="2000"></textarea></label>
         <label><span data-i18n="reflect.carry">Anything to carry forward?</span> <textarea name="carry" rows="2" maxlength="2000"></textarea></label>
-        <label><span data-i18n="reflect.next">Next offline step (required)</span> <input name="next" maxlength="200" required data-i18n-placeholder="reflect.next_ph" placeholder="Suggest a walk next week"></label>
+        <fieldset class="hands">
+          <legend data-i18n="hands.legend">What's in my hands (optional)</legend>
+          <p class="hint" data-i18n="hands.hint">Two questions to tell apart what happened to you and the next step that is yours.</p>
+          <label><span data-i18n="hands.outside">What happened that you couldn't control?</span> <textarea name="outside" rows="2" maxlength="2000"></textarea></label>
+          <label><span data-i18n="hands.mine">What's one small step that's yours?</span> <textarea name="mine" rows="2" maxlength="500"></textarea></label>
+        </fieldset>
+        <fieldset class="timer">
+          <legend data-i18n="timer.legend">Writing timer (optional)</legend>
+          <p class="hint" data-i18n="timer.hint">First write freely without fixing anything. When the time is up, reread and keep the one line that matters. Nothing about the timer is saved.</p>
+          <div class="row">
+            <button type="button" class="secondary" id="timer-10" data-i18n="timer.start10">Start 10 minutes</button>
+            <button type="button" class="secondary" id="timer-20" data-i18n="timer.start20">Start 20 minutes</button>
+            <button type="button" class="secondary" id="timer-pause" hidden data-i18n="timer.pause">Pause</button>
+            <button type="button" class="secondary" id="timer-resume" hidden data-i18n="timer.resume">Resume</button>
+            <button type="button" class="secondary" id="timer-stop" hidden data-i18n="timer.stop">Stop the timer</button>
+          </div>
+          <p class="timer-display" id="timer-display" role="timer" aria-live="off" aria-atomic="true"></p>
+          <p class="hint" id="timer-status" role="status"></p>
+        </fieldset>
+        <label><span data-i18n="reflect.next">Next offline step (required)</span> <input name="next" maxlength="200" required aria-describedby="reflect-error" data-i18n-placeholder="reflect.next_ph" placeholder="Suggest a walk next week"></label>
         <button type="submit" data-i18n="reflect.save">Save reflection</button>
         <p class="error" id="reflect-error" role="alert"></p>
       </form>
@@ -107,21 +185,50 @@
         <h3 data-i18n="protect.heading">Passphrase lock (optional)</h3>
         <p class="hint" data-i18n="protect.hint">Encrypts your plans, reflections and the names in them in this browser. If you forget the passphrase, the data cannot be recovered. There is no reset.</p>
         <form id="protect-form" novalidate>
-          <label><span data-i18n="protect.pass1">New passphrase (at least 8 characters)</span> <input name="pass1" type="password" autocomplete="new-password"></label>
-          <label><span data-i18n="protect.pass2">Type it again</span> <input name="pass2" type="password" autocomplete="new-password"></label>
+          <label><span data-i18n="protect.pass1">New passphrase (at least 8 characters)</span> <input name="pass1" type="password" autocomplete="new-password" aria-describedby="err-pass1"></label>
+          <p class="field-error" id="err-pass1"></p>
+          <label><span data-i18n="protect.pass2">Type it again</span> <input name="pass2" type="password" autocomplete="new-password" aria-describedby="err-pass2"></label>
+          <p class="field-error" id="err-pass2"></p>
           <button type="submit" data-i18n="protect.turn_on">Turn on passphrase lock</button>
           <p class="error" id="protect-error" role="alert"></p>
         </form>
       </div>
       <div id="protect-on" hidden>
         <h3 data-i18n="protect.on_heading">Passphrase lock is on</h3>
-        <p class="hint" data-i18n="protect.on_hint">Stored encrypted (AES-256-GCM; key from your passphrase via PBKDF2-SHA256, 600,000 rounds). You will be asked for it each time the page opens.</p>
+        <p class="hint" data-i18n="protect.on_hint">Stored encrypted with your passphrase. You will be asked for it each time the page opens.</p>
         <div class="row">
           <button type="button" id="lock-now" data-i18n="protect.lock_now">Lock now</button>
           <button type="button" id="protect-remove" class="secondary" data-i18n="protect.turn_off">Turn off passphrase lock</button>
         </div>
       </div>
       <p class="hint" id="protect-status" role="status"></p>
+      <h3 data-i18n="backup.heading">Backup file</h3>
+      <p class="hint" data-i18n="backup.hint">Save an encrypted copy of your plans, reflections and keepsakes as a file, to keep somewhere safe or to move to another device.</p>
+      <p class="hint" id="storage-status"></p>
+      <form id="backup-form" novalidate>
+        <label><span data-i18n="backup.pass1">Passphrase for this backup (at least 8 characters)</span> <input name="pass1" type="password" autocomplete="new-password" aria-describedby="backup-warning err-backup1"></label>
+        <p class="field-error" id="err-backup1"></p>
+        <label><span data-i18n="backup.pass2">Type it again</span> <input name="pass2" type="password" autocomplete="new-password" aria-describedby="err-backup2"></label>
+        <p class="field-error" id="err-backup2"></p>
+        <p class="warn" id="backup-warning" data-i18n="backup.warning">If you lose this passphrase, nobody can open the backup, not even you. There is no reset.</p>
+        <button type="submit" data-i18n="backup.export">Save backup file</button>
+      </form>
+      <form id="restore-form" novalidate>
+        <label><span data-i18n="backup.import_label">Open a backup file</span> <input name="file" type="file" accept=".json,application/json" aria-describedby="err-restore-file"></label>
+        <p class="field-error" id="err-restore-file"></p>
+        <label><span data-i18n="backup.import_pass">Passphrase of that backup</span> <input name="pass" type="password" autocomplete="off" aria-describedby="err-restore-pass"></label>
+        <p class="field-error" id="err-restore-pass"></p>
+        <button type="submit" data-i18n="backup.open">Open backup</button>
+      </form>
+      <div id="restore-preview" hidden>
+        <p id="restore-summary" tabindex="-1"></p>
+        <div class="row">
+          <button type="button" id="restore-merge" data-i18n="backup.merge">Merge: add what is new, keep what is here</button>
+          <button type="button" id="restore-replace" class="danger" data-i18n="backup.replace">Replace everything here with the backup</button>
+          <button type="button" id="restore-cancel" class="secondary" data-i18n="backup.cancel">Cancel</button>
+        </div>
+      </div>
+      <p class="hint" id="backup-status" role="status"></p>
       <div class="row">
         <button type="button" id="load-sample" data-i18n="data.sample">Load sample plans</button>
         <button type="button" id="wipe" class="danger" data-i18n="data.erase">Erase everything on this device</button>

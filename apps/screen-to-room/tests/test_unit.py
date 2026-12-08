@@ -131,17 +131,22 @@ class TransientContactTests(unittest.TestCase):
 
 class InviteTests(unittest.TestCase):
     def test_invite_text(self):
-        t = invite.invite_text(PLAN)
+        t = invite.invite_text(PLAN, tz="America/Chicago")  # explicit: CI machines run in UTC
         self.assertIn("Coffee and a walk, in person.", t)
-        self.assertIn("1. Sat Dec 12, 9:30 AM", t)
-        self.assertIn("2. Sun Dec 13, 10:00 AM", t)
+        self.assertIn("1. Sat Dec 12, 2026, 9:30 AM", t)  # beta 0.4: the year is in the invite
+        self.assertIn("2. Sun Dec 13, 2026, 10:00 AM", t)
+        self.assertIn("\nTime zone: Chicago (UTC-6)\n", t)  # and the time zone
         self.assertTrue(t.endswith("Reply with what works for you."))
+        self.assertIn("\nTime zone: UTC\n", invite.invite_text(PLAN, tz="UTC"))
 
     def test_ics_is_minimal_and_correct(self):
         s = invite.ics(PLAN, 0, tz=CHICAGO)
         self.assertTrue(s.startswith("BEGIN:VCALENDAR\r\n") and s.endswith("END:VCALENDAR\r\n"))
-        self.assertIn("DTSTART:20261212T153000Z\r\n", s)  # 09:30 CST = 15:30 UTC
-        self.assertIn("DTEND:20261212T163000Z\r\n", s)
+        # Beta 0.4: wall-clock time in the plan's zone, with a VTIMEZONE (09:30 CST = 15:30 UTC).
+        self.assertIn("DTSTART;TZID=America/Chicago:20261212T093000\r\n", s)
+        self.assertIn("DTEND;TZID=America/Chicago:20261212T103000\r\n", s)
+        self.assertIn("BEGIN:VTIMEZONE\r\nTZID:America/Chicago\r\n", s)
+        self.assertIn("PRODID:-//human-first-ai//screen-to-room 0.4//EN\r\n", s)
         self.assertIn("LOCATION:The park by the library [sample]\r\n", s)
         for banned in ("ATTENDEE", "ORGANIZER", "MAILTO", "TEL"):
             self.assertNotIn(banned, s.upper())
@@ -149,11 +154,12 @@ class InviteTests(unittest.TestCase):
     def test_ics_escapes_text(self):
         s = invite.ics(dict(PLAN, title="Tea, cake; talk"), 1, tz=CHICAGO)
         self.assertIn("SUMMARY:Tea\\, cake\\; talk", s)
-        self.assertIn("DTSTART:20261213T160000Z", s)
+        self.assertIn("DTSTART;TZID=America/Chicago:20261213T100000", s)
 
     def test_ics_daylight_saving_offset(self):
         s = invite.ics(dict(PLAN, options=["2026-07-04T09:30"]), 0, tz=CHICAGO)
-        self.assertIn("DTSTART:20260704T143000Z", s)  # CDT is UTC-5 in July
+        self.assertIn("DTSTART;TZID=America/Chicago:20260704T093000", s)
+        self.assertIn("BEGIN:DAYLIGHT\r\nDTSTART:20260308T020000\r\nTZOFFSETFROM:-0600\r\nTZOFFSETTO:-0500", s)  # CDT is UTC-5 in July
 
     def test_ics_folds_long_lines_at_75_octets_without_splitting_characters(self):
         title = "🍝" * 40 + " plus a long tail of plain words to push past the limit"
@@ -265,7 +271,8 @@ class ServerTests(unittest.TestCase):
 
 class NoNetworkTests(unittest.TestCase):
     def test_no_outbound_network_code_or_external_urls(self):
-        allowed = ("http://127.0.0.1", "https://json-schema.org/draft/2020-12/schema")
+        allowed = ("http://127.0.0.1", "https://json-schema.org/draft/2020-12/schema",
+                   "http://www.w3.org/2000/svg")  # the SVG XML namespace name (never fetched)
         web = [f for f in (APP / "web").rglob("*") if f.suffix in (".html", ".js", ".mjs", ".css", ".webmanifest", ".json")]
         files = list((APP / "s2r").glob("*.py")) + web + [APP / "s2r.py"]
         self.assertTrue(any(f.name == "sw.js" for f in files))

@@ -1,8 +1,8 @@
-# Screen-to-Room beta: plan (0.2 merged, 0.3 in progress)
+# Screen-to-Room beta: plan (0.2 and 0.3 merged, 0.4 in review)
 
 <!-- Text: CC-BY-4.0. Contributor: Grok (Grokbot). -->
 
-Status: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in progress** on branch `beta-v0.3`, waiting for maintainer review. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
+Status: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in review** in pull request #6 (branch `beta-v0.3`). A beta 0.4 pass (DRTP drift tests and the "what's in my hands" reflection, below) is stacked on it in branch `beta-v0.4-pass` and depends on #6. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
 
 The alpha's rules stay the same: no accounts, no scores, rankings or streaks, nothing sent anywhere by the app, and phone numbers kept for 0 seconds.
 
@@ -92,6 +92,36 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Tests (all in CI): schema cap and contact guard (with the same results in Python and JavaScript), the hand-off cap, purge and link formats on both platforms, Spanish group invites, names encrypted at rest and removed by erase, and the pattern export containing no names. These run in Python, Node, and the browser on iPhone and Pixel emulation.
 
 
+### Beta 0.4 pass: "what's in my hands" reflection and writing timer
+**Status: built on `beta-v0.4-pass` (stacked on `beta-v0.3`), with tests.**
+- The reflection step can ask two optional, neutral questions:
+  - "What happened that you couldn't control?" (up to 2,000 characters)
+  - "What's one small step that's yours?" (up to 500 characters)
+- There are no scores, no ratings and no labels. The answers are saved with the reflection, so they are encrypted with the passphrase lock when it is on and removed by "Erase everything" (`wipe --yes`). The pattern export never reads them.
+- An optional writing timer offers 10 or 20 minutes. It suggests writing freely first, then rereading to keep the one line that matters.
+  - **Nothing about the timer is stored**: no start time, no length, no count. The schema has no field for it.
+  - When the time is up it says so in a status message and does not move keyboard focus away from someone who is writing.
+  - It stops when the reflection is saved, when the app is locked, and on erase.
+- The CLI's `reflect` command gains `--outside` and `--mine`. There is no CLI timer.
+- English and Spanish strings (Spanish machine-assisted, needs native review [VERIFY]).
+- Tests (all in CI): schema rules with the same answers in Python and the browser code, the CLI, encryption at rest (decrypted again in Python), erase, the pattern export, a pseudo-locale run over 5 new states, Spanish at 320 px, and 8 axe-core scans (English and Spanish, desktop and phone, timer running and time up) with 0 violations.
+
+### Beta 0.4 fixes: tester findings, backups, share links, keepsakes
+*Contributor: Grok (Grokbot), 2026-12-08.* Details in `apps/screen-to-room/README.md`.
+- All 15 first-tier tester fixes: one calendar file per option; year and time zone in invites and a proper calendar time zone block; undo; buttons that name their plan; 200% zoom; a growing invite box; a long-title warning instead of cutting; focus and announcements after every change; focus ring and field border contrast at least 3:1; one error per field; the one-option closing line; accent-safe file names; the language kept after erase; plainer wording; the calendar file's app version. The timer is off until started, pauses and resumes, and speaks only at a few points.
+- Encrypted backup file with a preview, then merge by id or replace.
+- Share-a-plan links that carry the plan in the link itself; names only by choice; nothing saved without a confirm.
+- Woven-thread keepsakes with optional co-signing by link (no server).
+- Tests: Python 91 → 113, Node 28 → 35, two new browser suites (58 and 63 checks). The formats that cross between the browser and Python (invite text, calendar files, links, backups, signatures) are checked byte for byte. Twelve deliberate breaks were each caught by at least one test (two gaps found and closed).
+- [VERIFY]:
+  - All new Spanish strings.
+  - Calendar import of the time zone block in Apple Calendar, Google Calendar and Outlook.
+  - Zones with no city (Etc/...) show only the offset.
+  - Rare zone data may differ between the browser and Python.
+  - Two clock changes in one day are not handled.
+  - City names are not translated.
+  - `navigator.storage.persist()` behaviour differs by browser.
+
 ### M6: Device sync, design document only (f)
 - Write `docs/sync-design.md`:
   - End-to-end encryption.
@@ -105,13 +135,15 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Passphrase UX:
   - The minimum length (currently 8 characters).
   - Whether to auto-lock after some idle time.
-  - Whether to offer an encrypted export as a backup, since there is no recovery.
+  - ~~Whether to offer an encrypted export as a backup~~ (done in beta 0.4).
 - PBKDF2 or argon2id. PBKDF2 is built into WebCrypto and needs no extra code. argon2id resists GPU attacks better but needs a WebAssembly library (more code to audit, and the CSP would need `wasm-unsafe-eval`). **Default kept for 0.3, changeable:** PBKDF2 (600,000 rounds) and the current passphrase rules (at least 8 characters, typed twice).
 - The second language. **Default for 0.3, changeable:** Spanish. It needs a native speaker's review before release [VERIFY].
 - Group text or one message per person. A group text shows everyone's number to everyone; separate messages would avoid that but mean several hand-offs.
 - Whether the cap of 6 counts the person using the app (currently it does not: up to 6 other people).
 - Whether the CLI's console messages should be translated too.
 - Whether to build the "who can make which time" grid.
+- Whether the writing timer should also have a CLI form, and whether 10 and 20 minutes are the right choices.
+- Beta 0.4: whether share links should ever carry names by default (now: never); whether a co-sign should allow more than two signatures (now: two); whether backups should also be offered from the CLI on a schedule (now: by hand only).
 - Whether to test on real devices (iPhone and Android: `sms:` hand-off, calendar import, PWA install, screen readers) before calling it beta.
 
 ## Not changing

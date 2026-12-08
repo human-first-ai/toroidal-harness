@@ -10,7 +10,7 @@ import shutil
 import sys
 import tempfile
 
-from . import __version__, invite, lab, patterns, vault
+from . import __version__, invite, keepsake, lab, patterns, share, vault
 from .paths import SAMPLE_STORE
 from .records import RecordError, load_node_manifest, new_id
 from .store import Store
@@ -49,6 +49,9 @@ def cmd_plan(args, store):
         plan["note"] = args.note
     if args.person:
         plan["people"] = [x.strip() for x in args.person]
+    plan["tz"] = args.tz or invite.device_zone()
+    if not invite.valid_zone(plan["tz"]):
+        raise RecordError(f"unknown time zone {plan['tz']!r}")
     store.add_plan(plan)
     print(f"planned {plan['id']}: {plan['title']} ({invite.STEP_WORDS[plan['offline_step']]})")
     return plan
@@ -73,7 +76,7 @@ def cmd_invite(args, store):
     print(text)
     if args.ics:
         out = pathlib.Path(args.ics)
-        out.write_text(invite.ics(plan, args.option))
+        out.write_text(invite.ics(plan, args.option, description=text))
         print(f"\ncalendar file written: {out}")
     if args.sms:
         prompt = "Phone number(s) for this one message, up to 6, comma-separated (not saved): "
@@ -90,10 +93,86 @@ def cmd_invite(args, store):
 
 
 def cmd_done(args, store):
-    p = store.set_status(args.plan_id, "not_this_time" if args.not_this_time else "happened")
+    status = "planned" if args.undo else "not_this_time" if args.not_this_time else "happened"
+    p = store.set_status(args.plan_id, status)
     print(f"{p['id']} marked {p['status']}")
     if p["status"] == "happened":
+        print("a keepsake was woven for this plan (kept on this device)")
         print("optional: s2r reflect " + p["id"] + " --next \"...\"")
+
+
+def _new_passphrase(env_name, prompt):
+    p = os.environ.get(env_name)
+    if p:
+        return p
+    p = getpass.getpass(prompt)
+    if getpass.getpass("Type it again: ") != p:
+        raise RecordError("the two passphrases do not match")
+    return p
+
+
+def cmd_backup(args, store):
+    """Write an encrypted backup file (s2r-envelope-1). Its passphrase is separate from the store's."""
+    out = pathlib.Path(args.out) if args.out else pathlib.Path(share.backup_file_name(_today()))
+    pw = _new_passphrase("S2R_BACKUP_PASSPHRASE", "Passphrase for this backup (at least 8 characters): ")
+    env = share.export_backup(store.load(), pw)
+    out.write_text(json.dumps(env))
+    os.chmod(out, 0o600)
+    print(f"backup written: {out}")
+    print("If you lose this passphrase, nobody can open the backup, not even you. There is no reset.")
+
+
+def cmd_restore(args, store):
+    """Preview a backup, then merge it by id (default) or replace everything (--replace). Needs --yes."""
+    env = json.loads(pathlib.Path(args.file).read_text())
+    pw = os.environ.get("S2R_BACKUP_PASSPHRASE") or getpass.getpass("Passphrase of that backup: ")
+    try:
+        incoming = share.open_backup(env, pw)
+    except vault.VaultError as e:
+        raise RecordError(str(e))
+    local = store.load()
+    pv = share.backup_preview(local, incoming)
+    print("backup holds: " + ", ".join(f"{pv[c]['total']} {c} ({pv[c]['fresh']} new here)" for c in share.COLLECTIONS))
+    if not args.yes:
+        print(f"nothing changed; add --yes to {'replace everything' if args.replace else 'merge by id'}")
+        return
+    if args.replace:
+        store.save(incoming)
+        print("everything here was replaced with the backup")
+    else:
+        merged, added = share.merge_by_id(local, incoming)
+        store.save(merged)
+        print(f"merged: {added} new records added; everything already here was kept")
+
+
+def cmd_share(args, store):
+    plan = store.get_plan(args.plan_id)
+    tz = invite.safe_zone(plan.get("tz"))
+    print(f"{args.base or ''}#{share.plan_to_fragment(plan, tz, include_names=args.names)}")
+    if not args.base:
+        print("(add the web app's address in front of the # part, or pass --base)")
+    print("names included" if args.names and plan.get("people") else "no names in this link")
+
+
+def cmd_open_link(args, store):
+    shared = share.fragment_to_plan(args.link)
+    print(f"shared plan (not saved): {shared['title']}")
+    tmp = dict(shared, id="000000000000", status="planned", created=_today())
+    print(invite.invite_text(tmp, args.lang, tz=shared["tz"]))
+    if not args.save:
+        print("nothing saved; add --save to keep it")
+        return
+    plan = dict(shared, id=new_id(), status="planned", created=_today())
+    store.add_plan(plan)
+    print(f"saved {plan['id']}")
+
+
+def cmd_cosign_check(args, store):
+    """Verify the signatures on the keepsakes in this store (no network)."""
+    for k in store.load().get("keepsakes", []):
+        sigs = k.get("sigs", [])
+        ok = all(keepsake.verify(k, s) for s in sigs)
+        print(f"{k['id']}  {k['date']}  signatures: {len(sigs)}  {'valid' if ok else 'INVALID'}")
 
 
 def cmd_reflect(args, store):
@@ -101,6 +180,10 @@ def cmd_reflect(args, store):
          "next_offline_step": args.next}
     if args.carry:
         r["carry_forward"] = args.carry
+    if args.outside:
+        r["outside_control"] = args.outside
+    if args.mine:
+        r["in_my_hands"] = args.mine
     store.add_reflection(r)
     print(f"reflection saved on this device. Next offline step: {r['next_offline_step']}")
 
@@ -191,6 +274,7 @@ def build_parser():
     sp.add_argument("--note")
     sp.add_argument("--person", action="append",
                     help="first name or nickname of someone coming (repeat, up to 6; no numbers or emails)")
+    sp.add_argument("--tz", help="IANA time zone of the times (default: this computer's)")
     sp.set_defaults(fn=cmd_plan)
     sub.add_parser("list", help="list plans").set_defaults(fn=cmd_list)
     sp = sub.add_parser("invite", help="print invite text; optionally write a calendar file or hand off to messages")
@@ -204,12 +288,33 @@ def build_parser():
     sp = sub.add_parser("done", help="mark a plan as happened (or not this time)")
     sp.add_argument("plan_id")
     sp.add_argument("--not-this-time", action="store_true")
+    sp.add_argument("--undo", action="store_true", help="move the plan back to planned (removes its keepsake)")
     sp.set_defaults(fn=cmd_done)
+    sp = sub.add_parser("backup", help="write an encrypted backup file ($S2R_BACKUP_PASSPHRASE or a prompt)")
+    sp.add_argument("--out")
+    sp.set_defaults(fn=cmd_backup)
+    sp = sub.add_parser("restore", help="preview a backup file, then merge it by id or --replace (needs --yes)")
+    sp.add_argument("file")
+    sp.add_argument("--replace", action="store_true")
+    sp.add_argument("--yes", action="store_true")
+    sp.set_defaults(fn=cmd_restore)
+    sp = sub.add_parser("share", help="print a share-a-plan link (no names unless --names)")
+    sp.add_argument("plan_id")
+    sp.add_argument("--names", action="store_true")
+    sp.add_argument("--base", help="the web app's address, put in front of the #fragment")
+    sp.set_defaults(fn=cmd_share)
+    sp = sub.add_parser("open-link", help="preview a share-a-plan link; --save keeps it")
+    sp.add_argument("link")
+    sp.add_argument("--save", action="store_true")
+    sp.set_defaults(fn=cmd_open_link)
+    sub.add_parser("keepsakes", help="list keepsakes and check their co-signatures").set_defaults(fn=cmd_cosign_check)
     sp = sub.add_parser("reflect", help="zero-score reflection that ends with a next offline step")
     sp.add_argument("plan_id")
     sp.add_argument("--next", required=True)
     sp.add_argument("--noticed")
     sp.add_argument("--carry")
+    sp.add_argument("--outside", help="optional: what happened that you couldn't control?")
+    sp.add_argument("--mine", help="optional: what's one small step that's yours? (up to 500 characters)")
     sp.set_defaults(fn=cmd_reflect)
     sp = sub.add_parser("export-patterns", help="write a clipped, noised structural pattern to a local file")
     sp.add_argument("--out")

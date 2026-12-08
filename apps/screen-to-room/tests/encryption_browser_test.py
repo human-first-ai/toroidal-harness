@@ -74,12 +74,13 @@ with sync_playwright() as p:
     pg.fill("input[name=pass1]", PASS)
     pg.fill("input[name=pass2]", PASS + "x")
     pg.click("#protect-form button[type=submit]")
-    mismatch = pg.inner_text("#protect-error")
+    mismatch = pg.inner_text("#err-pass2")  # beta 0.4: the message sits under the field it is about
     pg.fill("input[name=pass1]", "short")
     pg.fill("input[name=pass2]", "short")
     pg.click("#protect-form button[type=submit]")
-    short = pg.inner_text("#protect-error")
+    short = pg.inner_text("#err-pass1")
     ok("protect_rejects_mismatch_and_short", "do not match" in mismatch and "at least 8" in short
+       and pg.get_attribute("input[name=pass1]", "aria-invalid") == "true"
        and not vault.is_envelope(raw(pg)), [mismatch, short])
 
     # Turn the lock on.
