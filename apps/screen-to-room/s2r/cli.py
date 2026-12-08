@@ -47,6 +47,8 @@ def cmd_plan(args, store):
         plan["place"] = args.place
     if args.note:
         plan["note"] = args.note
+    if args.person:
+        plan["people"] = [x.strip() for x in args.person]
     store.add_plan(plan)
     print(f"planned {plan['id']}: {plan['title']} ({invite.STEP_WORDS[plan['offline_step']]})")
     return plan
@@ -58,26 +60,32 @@ def cmd_list(args, store):
     if not data["plans"]:
         print("no plans yet")
     for p in data["plans"]:
-        when = ", ".join(invite.human_time(o) for o in p["options"])
+        when = ", ".join(invite.human_time(o, args.lang) for o in p["options"])
         mark = " (reflected)" if p["id"] in reflected else ""
-        print(f"{p['id']}  {p['status']:<13} {p['title']}: {when}{mark}")
+        who = " " + invite.fmt(invite.strings(args.lang)["plans.with"], names=invite.join_names(p["people"], args.lang)) \
+            if p.get("people") else ""
+        print(f"{p['id']}  {p['status']:<13} {p['title']}: {when}{who}{mark}")
 
 
 def cmd_invite(args, store):
     plan = store.get_plan(args.plan_id)
-    text = invite.invite_text(plan)
+    text = invite.invite_text(plan, args.lang)
     print(text)
     if args.ics:
         out = pathlib.Path(args.ics)
         out.write_text(invite.ics(plan, args.option))
         print(f"\ncalendar file written: {out}")
     if args.sms:
-        prompt = "Phone number for this one message (not saved): "
-        number = getpass.getpass(prompt) if sys.stdin.isatty() else sys.stdin.readline()
-        contact = invite.TransientContact(number.strip())
-        number = None  # drop the local reference too
+        prompt = "Phone number(s) for this one message, up to 6, comma-separated (not saved): "
+        numbers = getpass.getpass(prompt) if sys.stdin.isatty() else sys.stdin.readline()
+        try:
+            contact = invite.TransientGroup.parse(numbers)
+        finally:
+            numbers = None  # drop the local reference too, whatever happens
         link = contact.hand_off(text, args.platform)
         print(f"\nopen this on your phone to send: {link}")
+        if contact.size > 1:
+            print(f"recipients: {contact.size} (in a group text everyone sees everyone's number)")
         print(f"contact purged: {contact.purged}")
 
 
@@ -168,6 +176,9 @@ def build_parser():
     p.add_argument("--data-dir", help="where the store lives (default: $S2R_DATA_DIR or ~/.local/share/screen-to-room)")
     p.add_argument("--ask-passphrase", action="store_true",
                    help="prompt for the store passphrase (otherwise $S2R_PASSPHRASE is used if set)")
+    p.add_argument("--lang", choices=list(invite.LANGUAGES), default=os.environ.get("S2R_LANG", "en")
+                   if os.environ.get("S2R_LANG") in invite.LANGUAGES else "en",
+                   help="language for invite text and times (default: $S2R_LANG or en; CLI messages stay in English)")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="validate the node manifest and the local store").set_defaults(fn=cmd_check)
@@ -178,6 +189,8 @@ def build_parser():
     sp.add_argument("--when", action="append", required=True, help="YYYY-MM-DDTHH:MM, up to 3 times")
     sp.add_argument("--minutes", type=int, default=60)
     sp.add_argument("--note")
+    sp.add_argument("--person", action="append",
+                    help="first name or nickname of someone coming (repeat, up to 6; no numbers or emails)")
     sp.set_defaults(fn=cmd_plan)
     sub.add_parser("list", help="list plans").set_defaults(fn=cmd_list)
     sp = sub.add_parser("invite", help="print invite text; optionally write a calendar file or hand off to messages")
