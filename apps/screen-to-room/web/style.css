@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). */
 :root { --slate: #1E242B; --amber: #D9A05B; --focus: #8A5200; --field: #767676; --cream: #F4EFE6; --ink: #1E242B; --muted: #5a6470; }
 * { box-sizing: border-box; }
-body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--cream); color: var(--ink); }
+body { margin: 0; font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--cream); color: var(--ink); }
 header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 1rem; }
 header { padding-top: 1.5rem; }
 h1 { margin: 0; font-size: 1.8rem; }
@@ -68,3 +68,19 @@ svg.weave { width: 100%; max-width: 6.5rem; height: auto; display: block; }
 #keepsake-figure { margin: .5rem 0; }
 #keepsake-figure svg.weave, #link-body svg.weave { max-width: 14rem; }
 figcaption { font-weight: 600; margin-top: .3rem; }
+/* Beta 0.5: "hidden" always wins over display rules like .row { display: flex }. */
+[hidden] { display: none !important; }
+.update { border-left: 4px solid var(--amber); padding: .3rem .7rem; background: #fff8ec; margin: .5rem 0; }
+.when-preview { margin: 0 0 .3rem; font-size: .95rem; }
+.when-preview:empty { display: none; }
+details#forgot { margin-top: 1rem; }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pass-toggle { margin-top: 0; }
+/* Narrow screens and large zoom (about 200px wide): keep the whole date and time visible. */
+@media (max-width: 360px) {
+  header, main, footer { padding: 0 .4rem; }
+  section { padding: .6rem .5rem; }
+  fieldset { padding: .3rem .4rem; margin: .3rem 0; }
+  input[type="datetime-local"] { font-size: .85rem; padding: .3rem .15rem; letter-spacing: -.02em; }
+}

@@ -17,7 +17,7 @@
 <body>
   <header>
     <div class="top">
-      <h1><span data-i18n="app.name">Screen-to-Room</span> <span class="tag" data-i18n="app.tag">beta 0.4 preview</span></h1>
+      <h1><span data-i18n="app.name">Screen-to-Room</span> <span class="tag" data-i18n="app.tag">beta 0.5 preview</span></h1>
       <label class="lang"><span data-i18n="lang.label">Language</span>
         <select id="lang-select">
           <option value="en" lang="en">English</option>
@@ -27,6 +27,10 @@
     <p class="lede" data-i18n="app.lede">Let the software handle the logistics. Spend the time with the people.</p>
     <p class="privacy" id="node-status" data-i18n="node.checking">Checking this device's rules…</p>
     <p class="hint" id="offline-status"></p>
+    <div id="update-notice" class="update" role="status" hidden>
+      <span data-i18n="update.ready">A new version of this page is ready.</span>
+      <button type="button" id="update-reload" class="secondary" data-i18n="update.reload">Reload to update</button>
+    </div>
   </header>
 
   <main id="main">
@@ -38,8 +42,12 @@
         <button type="submit" data-i18n="lock.unlock">Unlock</button>
         <p class="error" id="unlock-error" role="alert"></p>
       </form>
-      <p class="hint" data-i18n="lock.forgot">Forgot it? It cannot be recovered, but you can start fresh.</p>
-      <button type="button" id="wipe-locked" class="danger" data-i18n="data.erase">Erase everything on this device</button>
+      <p class="hint" id="lock-link" role="status" hidden></p>
+      <details id="forgot">
+        <summary data-i18n="lock.forgot_summary">Forgot your passphrase?</summary>
+        <p class="hint" data-i18n="lock.forgot">Forgot it? It cannot be recovered, but you can start fresh.</p>
+        <button type="button" id="wipe-locked" class="danger" data-i18n="data.erase">Erase everything in this browser</button>
+      </details>
     </section>
 
     <div id="app-sections">
@@ -47,8 +55,14 @@
       <h2 id="h-link" tabindex="-1" data-i18n="link.heading">Opened from a link</h2>
       <p id="link-intro"></p>
       <div id="link-body"></div>
+      <p class="hint" id="link-note"></p>
+      <form id="link-pass-form" novalidate hidden>
+        <label><span data-i18n="link.pass_label">Passphrase for this link</span> <input name="pass" type="password" autocomplete="off" aria-describedby="err-link-pass"></label>
+        <p class="field-error" id="err-link-pass"></p>
+        <button type="submit" data-i18n="link.open">Open link</button>
+      </form>
       <div class="row" id="link-actions">
-        <button type="button" id="link-accept"></button>
+        <button type="button" id="link-accept" data-i18n="link.save_plan">Save to my plans</button>
         <button type="button" id="link-dismiss" class="secondary" data-i18n="link.dismiss">Don't save</button>
       </div>
       <div id="link-reply" hidden>
@@ -56,6 +70,7 @@
         <button type="button" id="link-reply-copy" data-i18n="share.copy">Copy link</button>
       </div>
       <p class="hint" id="link-status" role="status"></p>
+      <button type="button" id="link-close" class="secondary" data-i18n="link.close" hidden>Close</button>
     </section>
 
     <section aria-labelledby="h-plan">
@@ -74,11 +89,14 @@
         <label><span data-i18n="plan.people">Who is coming? (optional: first names or nicknames, up to 6, separated by commas)</span> <input name="people" maxlength="300" autocomplete="off" aria-describedby="err-people" data-i18n-placeholder="plan.people_ph" placeholder="Ana, Ben"></label>
         <p class="field-error" id="err-people"></p>
         <div class="times">
-          <div><label><span data-i18n="plan.when1">Time option 1</span> <input type="datetime-local" name="when1" required aria-describedby="err-when1"></label>
+          <div><label><span data-i18n="plan.when1">Time option 1</span> <input type="datetime-local" name="when1" required aria-describedby="when1-preview err-when1"></label>
+          <p class="hint when-preview" id="when1-preview"></p>
           <p class="field-error" id="err-when1"></p></div>
-          <div><label><span data-i18n="plan.when2">Time option 2 (optional)</span> <input type="datetime-local" name="when2" aria-describedby="err-when2"></label>
+          <div><label><span data-i18n="plan.when2">Time option 2 (optional)</span> <input type="datetime-local" name="when2" aria-describedby="when2-preview err-when2"></label>
+          <p class="hint when-preview" id="when2-preview"></p>
           <p class="field-error" id="err-when2"></p></div>
-          <div><label><span data-i18n="plan.when3">Time option 3 (optional)</span> <input type="datetime-local" name="when3" aria-describedby="err-when3"></label>
+          <div><label><span data-i18n="plan.when3">Time option 3 (optional)</span> <input type="datetime-local" name="when3" aria-describedby="when3-preview err-when3"></label>
+          <p class="hint when-preview" id="when3-preview"></p>
           <p class="field-error" id="err-when3"></p></div>
         </div>
         <label><span data-i18n="plan.minutes">How long (minutes)</span> <input type="number" name="minutes" min="15" max="480" step="15" value="60" aria-describedby="err-minutes"></label>
@@ -93,6 +111,7 @@
       <p class="hint" data-i18n="plans.hint">Stored only in this browser. No counts, streaks or scores.</p>
       <ul id="plans"></ul>
       <p class="hint" id="plans-status" role="status"></p>
+      <button type="button" id="undo-delete" class="secondary" data-i18n="btn.undo_delete" hidden>Undo delete</button>
     </section>
 
     <section aria-labelledby="h-loom">
@@ -116,6 +135,11 @@
         <label><span data-i18n="keepsake.link_label">Co-sign link</span> <input id="cosign-url" readonly></label>
         <button type="button" id="cosign-copy" data-i18n="share.copy">Copy link</button>
       </div>
+      <button type="button" id="reply-again" class="secondary" data-i18n="keepsake.reply_again" hidden>Show my reply link again</button>
+      <div id="reply-again-out" hidden>
+        <label><span data-i18n="keepsake.reply_label">Your reply link</span> <input id="reply-again-url" readonly></label>
+        <button type="button" id="reply-again-copy" data-i18n="share.copy">Copy link</button>
+      </div>
       <p class="hint" id="keepsake-status" role="status"></p>
       <button type="button" id="keepsake-close" class="secondary" data-i18n="keepsake.close">Close</button>
     </section>
@@ -136,8 +160,14 @@
       </form>
       <div class="share">
         <h3 data-i18n="share.heading">Share as a link</h3>
-        <p class="hint" data-i18n="share.hint">The plan travels inside the link, after the # sign, which browsers do not send to any server. Whoever opens it sees a preview and decides whether to save it.</p>
+        <p class="hint" data-i18n="share.hint">The plan travels inside the link, after the # sign, which browsers do not send to any server. Anyone who has the link can read what is in it: the title, place and times, and names if you include them. Whoever opens it sees a preview and decides whether to save it.</p>
         <label class="inline"><input type="checkbox" id="share-names"> <span data-i18n="share.names">Include names in the link</span></label>
+        <label class="inline"><input type="checkbox" id="share-lock" aria-controls="share-lock-fields"> <span data-i18n="share.lock">Lock the link with a passphrase</span></label>
+        <div id="share-lock-fields" hidden>
+          <label><span data-i18n="share.pass">Passphrase for the link (at least 8 characters)</span> <input id="share-pass" type="password" autocomplete="new-password" aria-describedby="share-lock-hint err-share-pass"></label>
+          <p class="field-error" id="err-share-pass"></p>
+          <p class="hint" id="share-lock-hint" data-i18n="share.lock_hint">Tell the other person the passphrase some other way, for example in a phone call. Without it, the link cannot be opened. There is no reset.</p>
+        </div>
         <button type="button" id="share-make" class="secondary" data-i18n="share.make">Make link</button>
         <div id="share-out" hidden>
           <label><span data-i18n="share.link_label">Link to this plan</span> <input id="share-url" readonly></label>
@@ -212,6 +242,7 @@
         <p class="field-error" id="err-backup2"></p>
         <p class="warn" id="backup-warning" data-i18n="backup.warning">If you lose this passphrase, nobody can open the backup, not even you. There is no reset.</p>
         <button type="submit" data-i18n="backup.export">Save backup file</button>
+        <p class="error" id="backup-error" role="alert"></p>
       </form>
       <form id="restore-form" novalidate>
         <label><span data-i18n="backup.import_label">Open a backup file</span> <input name="file" type="file" accept=".json,application/json" aria-describedby="err-restore-file"></label>
@@ -219,6 +250,7 @@
         <label><span data-i18n="backup.import_pass">Passphrase of that backup</span> <input name="pass" type="password" autocomplete="off" aria-describedby="err-restore-pass"></label>
         <p class="field-error" id="err-restore-pass"></p>
         <button type="submit" data-i18n="backup.open">Open backup</button>
+        <p class="error" id="restore-error" role="alert"></p>
       </form>
       <div id="restore-preview" hidden>
         <p id="restore-summary" tabindex="-1"></p>
@@ -228,11 +260,18 @@
           <button type="button" id="restore-cancel" class="secondary" data-i18n="backup.cancel">Cancel</button>
         </div>
       </div>
-      <p class="hint" id="backup-status" role="status"></p>
+      <p class="hint" id="backup-status" role="status" tabindex="-1"></p>
       <div class="row">
         <button type="button" id="load-sample" data-i18n="data.sample">Load sample plans</button>
-        <button type="button" id="wipe" class="danger" data-i18n="data.erase">Erase everything on this device</button>
+        <button type="button" id="wipe" class="danger" data-i18n="data.erase">Erase everything in this browser</button>
       </div>
+      <h3 data-i18n="prefs.heading">Display</h3>
+      <label class="lang"><span data-i18n="clock.label">Clock</span>
+        <select id="clock-select">
+          <option value="auto" data-i18n="clock.auto">Automatic</option>
+          <option value="12h" data-i18n="clock.12h">12-hour</option>
+          <option value="24h" data-i18n="clock.24h">24-hour</option>
+        </select></label>
     </section>
     </div>
   </main>

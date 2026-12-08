@@ -79,6 +79,7 @@ def scan_all_states(pg, prefix):
     pg.wait_for_function("() => document.querySelector('#unlock-error').textContent.length > 0", timeout=30000)
     axe(pg, f"{prefix}_lock_screen_with_error")
     pg.screenshot(path=str(SHOT / f"s2r_a11y_{prefix}_lock_screen.png"), full_page=True)
+    pg.click("#forgot summary")  # beta 0.5: erase sits behind "Forgot your passphrase?"
     pg.click("#wipe-locked")
     pg.wait_for_selector("#app-sections:not([hidden])")
 

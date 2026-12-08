@@ -138,16 +138,16 @@ with sync_playwright() as p:
     DIALOG["accept"] = False
     pg.click(f"#plans button[aria-label='It happened: {coffee}']")
     ok("future_plan_asks_before_it_happened", dialogs[-1:] == [EN["status.future_confirm"]] and store(pg)["plans"][0]["status"] == "planned"
-       and not store(pg).get("keepsakes"))
+       and not [k for k in store(pg).get("keepsakes", []) if k["plan_id"] == "a1b2c3d4e5f6"])  # the "happened" sample has its own (beta 0.5)
     DIALOG["accept"] = True
     pg.click(f"#plans button[aria-label='It happened: {coffee}']")
     pg.wait_for_selector("#reflect-panel:not([hidden])")
     st = store(pg)
-    ok("it_happened_weaves_one_keepsake", st["plans"][0]["status"] == "happened" and len(st["keepsakes"]) == 1
-       and st["keepsakes"][0]["plan_id"] == "a1b2c3d4e5f6" and active(pg) == "h-reflect"
+    ok("it_happened_weaves_one_keepsake", st["plans"][0]["status"] == "happened"
+       and len([k for k in st["keepsakes"] if k["plan_id"] == "a1b2c3d4e5f6"]) == 1 and active(pg) == "h-reflect"
        and pg.inner_text("#plans-status") == fmt(EN["status.now_happened"], title=coffee))
     pg.click(f"#plans button[aria-label='Back to planned: {coffee}']")
-    ok("undo_happened_removes_its_keepsake", store(pg)["keepsakes"] == [] and store(pg)["plans"][0]["status"] == "planned")
+    ok("undo_happened_removes_its_keepsake", not [k for k in store(pg)["keepsakes"] if k["plan_id"] == "a1b2c3d4e5f6"] and store(pg)["plans"][0]["status"] == "planned")
 
     # ---- 2. invite: one calendar file per option, time zone, growing box -----------------------
     pg.click(f"#plans button[aria-label='Invite: {coffee}']")
@@ -164,8 +164,8 @@ with sync_playwright() as p:
     ok("calendar_files_named_per_option", set(files) == {"coffee-and-a-walk-option-1.ics", "coffee-and-a-walk-option-2.ics"}, sorted(files))
     ok("calendar_files_carry_each_option_in_the_plan_zone", "DTSTART;TZID=America/Chicago:20261212T093000" in f1
        and "DTSTART;TZID=America/Chicago:20261213T100000" in f2 and "UID:a1b2c3d4e5f6-0@" in f1 and "UID:a1b2c3d4e5f6-1@" in f2)
-    ok("calendar_file_has_vtimezone_description_and_prodid_04", all(x in f1 for x in ("BEGIN:VTIMEZONE", "TZID:America/Chicago", "DESCRIPTION:",
-       "PRODID:-//human-first-ai//screen-to-room 0.4//EN")) and "ATTENDEE" not in f1)
+    ok("calendar_file_has_vtimezone_description_and_prodid", all(x in f1 for x in ("BEGIN:VTIMEZONE", "TZID:America/Chicago", "DESCRIPTION:",
+       "PRODID:-//human-first-ai//screen-to-room 0.5//EN")) and "ATTENDEE" not in f1)
     try:
         import icalendar
         import datetime as dt
@@ -250,6 +250,7 @@ with sync_playwright() as p:
     # ---- 6. erase keeps the language and says it cannot be undone ----------------------------------
     pg.select_option("#lang-select", "es")
     pg.wait_for_function("() => document.documentElement.lang === 'es'")
+    pg.click("#forgot summary")  # beta 0.5: erase sits behind "Forgot your passphrase?"
     pg.click("#wipe-locked")
     pg.evaluate("window.__saved()")
     ok("erase_confirm_says_it_cannot_be_undone_and_backups_stay", dialogs[-1] == ES["data.erase_confirm"], dialogs[-1])

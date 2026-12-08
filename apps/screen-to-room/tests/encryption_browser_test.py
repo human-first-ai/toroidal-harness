@@ -151,6 +151,7 @@ with sync_playwright() as p:
     # Forgotten passphrase: erase from the lock screen.
     pg.click("#lock-now")
     pg.wait_for_selector("#lock-panel:not([hidden])")
+    pg.click("#forgot summary")  # beta 0.5: erase sits behind "Forgot your passphrase?"
     pg.click("#wipe-locked")
     pg.wait_for_selector("#app-sections:not([hidden])")
     pg.evaluate("window.__saved()")
