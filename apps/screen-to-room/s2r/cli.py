@@ -114,7 +114,7 @@ def cmd_load_sample(args, store):
 def cmd_serve(args, store):
     from .server import make_server
     httpd = make_server(args.port)
-    print(f"Screen-to-Room alpha: http://127.0.0.1:{args.port}/  (local only; Ctrl+C to stop)")
+    print(f"Screen-to-Room alpha: http://127.0.0.1:{args.port}/  (local only; Ctrl+C to stop)", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
