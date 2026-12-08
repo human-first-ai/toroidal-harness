@@ -88,10 +88,13 @@ export function ics(plan, optionIndex = 0, now = new Date()) {
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
+// Strict RFC 3986 percent-encoding (also !'()*), byte-for-byte the same as Python's quote(safe="").
+export const pctEncode = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+
 // iOS Messages expects sms:NUMBER&body=...; Android and RFC 5724 use sms:NUMBER?body=...
 export function smsLink(digits, body, platform = "android") {
   if (platform !== "ios" && platform !== "android") throw new Error("platform must be ios or android");
-  return `sms:${digits}${platform === "ios" ? "&" : "?"}body=${encodeURIComponent(body)}`;
+  return `sms:${digits}${platform === "ios" ? "&" : "?"}body=${pctEncode(body)}`;
 }
 
 // Several recipients (beta 0.3). Android / RFC 5724: sms:N1,N2?body=...  iOS Messages:
@@ -99,9 +102,9 @@ export function smsLink(digits, body, platform = "android") {
 export function smsGroupLink(list, body, platform = "android") {
   if (list.length === 1) return smsLink(list[0], body, platform);
   if (platform !== "ios" && platform !== "android") throw new Error("platform must be ios or android");
-  const enc = encodeURIComponent(body);
+  const enc = pctEncode(body);
   return platform === "ios"
-    ? `sms:/open?addresses=${list.map(encodeURIComponent).join(",")}&body=${enc}`
+    ? `sms:/open?addresses=${list.map(pctEncode).join(",")}&body=${enc}`
     : `sms:${list.join(",")}?body=${enc}`;
 }
 
