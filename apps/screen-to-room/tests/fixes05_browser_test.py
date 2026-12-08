@@ -314,10 +314,12 @@ with sync_playwright() as p:
           return { right: r.right, vw: innerWidth, sw: i.scrollWidth, cw: i.clientWidth, page: document.documentElement.scrollWidth,
                    preview: pv.textContent, pvClip: pv.scrollWidth > pv.clientWidth }; }""")
         ok(f"{lang}_195_date_field_fits", m["right"] <= m["vw"] and m["page"] <= m["vw"] and m["sw"] <= m["cw"], m)
-        # The native control hides its own overflow, so measure the shown text in the input's own font:
-        # the date, the time and the picker icon (about 18 px) must fit inside the content box.
+        # The native control hides its own overflow, so measure the shown text at the input's own size:
+        # the date, the time and the picker icon (about 18 px) must fit inside the content box. The face is
+        # pinned to Liberation Sans (Arial widths, close to phone system fonts; installed with Chrome) so the
+        # result does not depend on the machine's default sans-serif (DejaVu on Linux CI is much wider).
         t = pg.evaluate("""() => { const i = document.querySelector('input[name=when1]'), cs = getComputedStyle(i);
-          const s = document.createElement('span'); s.style.font = cs.font; s.style.letterSpacing = cs.letterSpacing;
+          const s = document.createElement('span'); s.style.font = cs.font; s.style.fontFamily = '"Liberation Sans"'; s.style.letterSpacing = cs.letterSpacing;
           s.style.whiteSpace = 'pre'; s.textContent = '12/18/2026, 06:30 PM'; document.body.appendChild(s);
           const tw = s.getBoundingClientRect().width; s.remove();
           return { tw, box: i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) }; }""")
