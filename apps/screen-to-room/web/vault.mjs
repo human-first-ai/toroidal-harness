@@ -24,11 +24,18 @@ export function isEnvelope(x) {
   return !!x && typeof x === "object" && !Array.isArray(x) && x.format === FORMAT;
 }
 
-export function passphraseErrors(p, confirm) {
+// Codes for the UI to translate: "too_short", "mismatch".
+export function passphraseIssues(p, confirm) {
   const e = [];
-  if (typeof p !== "string" || [...p].length < MIN_PASSPHRASE) e.push(`use at least ${MIN_PASSPHRASE} characters`);
-  if (confirm !== undefined && p !== confirm) e.push("the two passphrases do not match");
+  if (typeof p !== "string" || [...p].length < MIN_PASSPHRASE) e.push("too_short");
+  if (confirm !== undefined && p !== confirm) e.push("mismatch");
   return e;
+}
+
+// English messages for the same checks (CLI and tests).
+export function passphraseErrors(p, confirm) {
+  const words = { too_short: `use at least ${MIN_PASSPHRASE} characters`, mismatch: "the two passphrases do not match" };
+  return passphraseIssues(p, confirm).map((c) => words[c]);
 }
 
 export async function deriveKey(passphrase, salt, iterations = DEFAULT_ITERATIONS) {

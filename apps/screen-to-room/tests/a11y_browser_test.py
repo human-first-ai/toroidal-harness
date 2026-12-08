@@ -124,7 +124,9 @@ def keyboard_checks(pg):
     pg.goto(URL)
     pg.wait_for_function("() => document.querySelector('#node-status').dataset.ok !== undefined")
     pg.keyboard.press("Tab")
-    ok("keyboard_first_tab_reaches_title", pg.evaluate("document.activeElement.name") == "title")
+    ok("keyboard_first_tab_reaches_language_switch", pg.evaluate("document.activeElement.id") == "lang-select")
+    pg.keyboard.press("Tab")
+    ok("keyboard_second_tab_reaches_title", pg.evaluate("document.activeElement.name") == "title")
     pg.keyboard.type("Walk at the lake")
     pg.keyboard.press("Tab")
     pg.keyboard.press("ArrowRight")  # radio group: arrow keys choose

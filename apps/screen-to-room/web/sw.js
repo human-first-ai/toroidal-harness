@@ -4,13 +4,16 @@
 // - The device rules file (node.manifest.json) is network-first, falling back to the cache.
 // - Only same-origin GET requests are handled. Nothing is sent anywhere; plans stay in localStorage.
 // Bump VERSION whenever any file in SHELL changes, so installed copies update.
-const VERSION = "s2r-shell-0.2.0-1";
+const VERSION = "s2r-shell-0.3.0-1";
 const SHELL = [
   "./",
   "index.html",
   "app.js",
   "core.mjs",
   "vault.mjs",
+  "i18n.mjs",
+  "i18n/en.json",
+  "i18n/es.json",
   "style.css",
   "manifest.webmanifest",
   "icons/icon-192.png",

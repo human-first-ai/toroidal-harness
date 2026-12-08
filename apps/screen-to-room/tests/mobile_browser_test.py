@@ -136,7 +136,7 @@ with sync_playwright() as p:
         dom = pg.content()
         ok(f"{name}_number_purged_after_hand_off",
            pg.input_value("input[name=phone]") == "" and "0123" not in store and "5550123" not in dom
-           and pg.evaluate("JSON.stringify(window.__lastHandOff)") == '{"purged":true,"scheme":"sms"}')
+           and pg.evaluate("JSON.stringify(window.__lastHandOff)") == '{"purged":true,"scheme":"sms","recipients":1}')
 
         with pg.expect_download() as dl:
             pg.tap("#download-ics")

@@ -1,8 +1,8 @@
-# Screen-to-Room beta 0.2: plan
+# Screen-to-Room beta: plan (0.2 merged, 0.3 in progress)
 
 <!-- Text: CC-BY-4.0. Contributor: Grok (Grokbot). -->
 
-Status: **in progress** on branch `beta-v0.2`. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
+Status: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in progress** on branch `beta-v0.3`, waiting for maintainer review. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
 
 The alpha's rules stay the same: no accounts, no scores, rankings or streaks, nothing sent anywhere by the app, and phone numbers kept for 0 seconds.
 
@@ -20,7 +20,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 ## Milestones
 
 ### M1: Encryption at rest (a)
-**Status: built on `beta-v0.2`, with tests.**
+**Status: built in beta 0.2 (merged), with tests.**
 - Optional passphrase lock. The key comes from the passphrase through PBKDF2-HMAC-SHA256 (600,000 rounds, 16-byte random salt) and encrypts with AES-256-GCM (12-byte random IV per save, fixed associated data).
 - The web version uses WebCrypto, and its key cannot be exported. The Python CLI does the same with `hashlib` plus `cryptography`'s AESGCM.
 - **One envelope format for both.** A store encrypted in the browser opens in Python and the other way round, and a test proves it.
@@ -36,7 +36,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
   - The browser flow passes headless.
 
 ### M2: Installable, works offline (b)
-**Status: built on `beta-v0.2`, with tests.**
+**Status: built in beta 0.2 (merged), with tests.**
 - `manifest.webmanifest`, 192 px, 512 px and maskable icons, and a service worker.
 - The service worker:
   - Caches the app files for this version and serves them cache-first.
@@ -48,7 +48,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
   - The cached file list matches what the server serves.
 
 ### M3: Accessibility, WCAG 2.2 AA (c)
-**Status: built on `beta-v0.2`, with tests.**
+**Status: built in beta 0.2 (merged), with tests.**
 - axe-core (pinned, run only by the tests, never shipped) checks the app against the WCAG 2.0, 2.1 and 2.2 A/AA rules. It runs on desktop and mobile layouts in every state: empty, with plans, invite open, reflection open, form errors, and lock screen.
 - Keyboard:
   - Every control can be reached with Tab and shows a visible focus ring.
@@ -60,16 +60,37 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - **Not covered:** testing with real screen readers (VoiceOver, TalkBack, NVDA) [VERIFY].
 
 ### M4: Translation scaffold (d)
-- Move every UI string into `web/i18n/en.json` and add one placeholder language with keys that fall back to English. Error and status text goes through the same lookup.
-- Choose the language from `navigator.language` and add a manual switch. The Python CLI gets the same layout.
-- Done when:
-  - A test finds no hard-coded UI strings outside the string files.
-  - A pseudo-locale run shows nothing cut off.
+**Status: built on `beta-v0.3`, with tests.**
+- Every UI string lives in `web/i18n/en.json` and `web/i18n/es.json` (120 keys each, the same keys in both). `index.html` marks text with `data-i18n`, `data-i18n-placeholder` and `data-i18n-aria-label`. `app.js` looks everything up through `t()`, including errors, status messages and sample plans.
+- Missing keys fall back to English. Times use per-language day and month names, word order and 12- or 24-hour clocks from the same files. Lists ("A, B and C" or "A, B y C") do too.
+- Language choice: the saved choice first, then the browser's languages, then English. A switch in the header shows each language in its own name (English, Español). The choice is kept in `localStorage` (not encrypted, since it is a preference rather than a note) and "Erase everything" removes it.
+- The Python CLI reads the same JSON files. `--lang es` (or `S2R_LANG=es`) localizes the invite text and times. The CLI's own console messages stay in English for now.
+- **Default, changeable:** the second language is **Spanish (es)**. The translations were written carefully but are **machine-assisted and need a native speaker's review [VERIFY]**. The file says so in `_meta.status`.
+- Tests (all in CI):
+  - Key parity, value types, placeholders and length limits between `en.json` and `es.json`. Spanish values must really differ from English.
+  - No hard-coded UI strings: every text node, placeholder and aria-label in `index.html` is keyed and matches `en.json`. `app.js` assigns no literal text. Every key the code uses exists.
+  - A pseudo-locale run (every string swapped for a marked, longer version) across 13 UI states finds 0 untranslated strings.
+  - Spanish at 320 px: no sideways scrolling, no clipped text, tap targets at least 44 px.
+  - axe-core in Spanish: 12 scans (desktop and phone), 0 violations, with `<html lang="es">`.
+  - Python and JavaScript produce the same invite text and times in both languages.
 
 ### M5: Small-group plans, up to 6 people (e)
-- A plan can name up to 6 people, by first name or nickname only, and those names are covered by M1 encryption. There are still no accounts, scores or contact storage. A phone number is still used for one hand-off and purged.
-- Invite text and the calendar file cover the group. A "who can make which time" grid is filled in by hand: there is no tracking and no read receipts.
-- Done when: the schemas cap the group at 6 and reject score and contact fields, and the parity and browser tests are extended to groups.
+**Status: built on `beta-v0.3`, with tests.** The "who can make which time" grid is **not built**. It is left for later.
+- A plan can name up to 6 people (`people`, first names or nicknames, 1 to 40 characters each, no duplicates). There are still no accounts, scores or contact storage.
+- The schema and the web form refuse anything that looks like contact details in a name: a run of 3 or more digits, or an `@`.
+- **Names are encrypted at rest** with the M1 passphrase lock when it is on. They are hidden while the app is locked, and "Erase everything" (`wipe --yes`) removes them with everything else.
+- **Phone numbers are never stored**, not even encrypted. This is stronger than encrypting them. A hand-off takes up to 6 numbers, builds one group text, then purges every number (`TransientGroup`, in Python and JavaScript, refuses to be serialized). A 7th number is refused.
+- Group text per platform:
+  - Android: `sms:N1,N2?body=...`.
+  - iPhone: `sms:/open?addresses=N1,N2&body=...`.
+  - One recipient keeps the alpha formats.
+  - Checked in headless iPhone and Pixel emulation only. The iPhone group format especially needs a real-phone test [VERIFY].
+- In a group text everyone sees everyone's number. The UI and the CLI say so before the hand-off.
+- Invite text greets the group by name ("Hi Ana, Ben and Cara!" or "¡Hola, Ana, Ben y Cara!"), with group wording for 2 or more people. Plans without people produce the same English text as the alpha.
+- The calendar file still lists no attendees or contact details, by design.
+- CLI: `plan --person NAME` (repeat up to 6 times). `invite <id> --sms` accepts numbers separated by commas.
+- Tests (all in CI): schema cap and contact guard (with the same results in Python and JavaScript), the hand-off cap, purge and link formats on both platforms, Spanish group invites, names encrypted at rest and removed by erase, and the pattern export containing no names. These run in Python, Node, and the browser on iPhone and Pixel emulation.
+
 
 ### M6: Device sync, design document only (f)
 - Write `docs/sync-design.md`:
@@ -78,15 +99,19 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
   - Devices are paired with a QR code or a short code.
   - No accounts.
   - A threat model, metadata exposure (timing, size), conflict handling, and an option to switch it off.
-- **No code in beta 0.2.** Building it needs a separate review.
+- **No code in beta 0.2 or 0.3.** Building it needs a separate review.
 
 ## Decisions for the maintainer
 - Passphrase UX:
   - The minimum length (currently 8 characters).
   - Whether to auto-lock after some idle time.
   - Whether to offer an encrypted export as a backup, since there is no recovery.
-- PBKDF2 or argon2id. PBKDF2 is built into WebCrypto and needs no extra code. argon2id resists GPU attacks better but needs a WebAssembly library (more code to audit, and the CSP would need `wasm-unsafe-eval`).
-- The second language for M4.
+- PBKDF2 or argon2id. PBKDF2 is built into WebCrypto and needs no extra code. argon2id resists GPU attacks better but needs a WebAssembly library (more code to audit, and the CSP would need `wasm-unsafe-eval`). **Default kept for 0.3, changeable:** PBKDF2 (600,000 rounds) and the current passphrase rules (at least 8 characters, typed twice).
+- The second language. **Default for 0.3, changeable:** Spanish. It needs a native speaker's review before release [VERIFY].
+- Group text or one message per person. A group text shows everyone's number to everyone; separate messages would avoid that but mean several hand-offs.
+- Whether the cap of 6 counts the person using the app (currently it does not: up to 6 other people).
+- Whether the CLI's console messages should be translated too.
+- Whether to build the "who can make which time" grid.
 - Whether to test on real devices (iPhone and Android: `sms:` hand-off, calendar import, PWA install, screen readers) before calling it beta.
 
 ## Not changing

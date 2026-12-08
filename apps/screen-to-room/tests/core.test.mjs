@@ -2,7 +2,10 @@
 // Contributor: Grok (Grokbot). Node tests for the browser logic: node --test apps/screen-to-room/tests/core.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { TransientContact, humanTime, newId, manifestErrors, detectPlatform, smsLink, fold } from "../web/core.mjs";
+
+const EN = JSON.parse(readFileSync(new URL("../web/i18n/en.json", import.meta.url), "utf8"));
 
 test("transient contact: TTL must be 0", () => {
   assert.throws(() => new TransientContact("555-0123", 30));
@@ -23,8 +26,8 @@ test("transient contact: rejects non-numbers", () => {
 });
 
 test("humanTime formats noon and midnight", () => {
-  assert.equal(humanTime("2026-12-15T12:00"), "Tue Dec 15, 12:00 PM");
-  assert.equal(humanTime("2026-12-16T00:05"), "Wed Dec 16, 12:05 AM");
+  assert.equal(humanTime("2026-12-15T12:00", EN), "Tue Dec 15, 12:00 PM");
+  assert.equal(humanTime("2026-12-16T00:05", EN), "Wed Dec 16, 12:05 AM");
 });
 
 test("newId is 12 hex characters", () => {

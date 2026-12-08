@@ -33,3 +33,10 @@ footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
 @media (max-width: 480px) { h1 { font-size: 1.4rem; } section { padding: .8rem; } }
 h3 { font-size: 1.05rem; margin: 1rem 0 .3rem; }
 button:disabled { opacity: .7; cursor: progress; }
+/* Beta 0.3: language switch in the header; long translated labels wrap instead of overflowing. */
+header .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+label.lang { display: inline-flex; align-items: center; gap: .4rem; margin: 0; font-weight: 400; }
+select { min-height: 44px; min-width: 44px; font: inherit; padding: .3rem .5rem; border: 1px solid #b9b2a6; border-radius: .4rem; background: #fffdf9; color: var(--ink); }
+select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+label, button, legend, .hint, .error, #plans .meta { overflow-wrap: anywhere; }
+button { max-width: 100%; white-space: normal; text-align: center; }

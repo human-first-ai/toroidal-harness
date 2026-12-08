@@ -67,7 +67,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300)
     store = pg.evaluate("localStorage.getItem('s2r.v1')")
     hand = pg.evaluate("window.__lastHandOff || null")
-    ok("sms_hand_off_purged", hand == {"purged": True, "scheme": "sms"}, hand)
+    ok("sms_hand_off_purged", hand == {"purged": True, "scheme": "sms", "recipients": 1}, hand)
     ok("phone_field_cleared", pg.input_value("input[name=phone]") == "")
     ok("number_not_in_storage", "0123" not in store and "5550123" not in store)
 
