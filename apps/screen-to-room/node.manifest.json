@@ -1,0 +1,7 @@
+{
+  "node_id": "screen-to-room-alpha",
+  "domain_lane": "personal_edge",
+  "privacy_policy": { "raw_text_retention": "local_only_never_uploaded", "transient_contact_ttl_seconds": 0, "dp_sigma": 1.2 },
+  "scoring_or_ranking_enabled": false,
+  "screen_to_room_rule": "Every plan ends in an in-person meeting or a phone call, and every reflection ends with one next offline step."
+}

@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bouldertree.org/schemas/drtp-node.schema.json",
-  "title": "DRTP Autonomous Node Manifest (copied unchanged from the DRTP-v1 spec, for comparison only)",
+  "title": "DRTP Autonomous Node Manifest (the DRTP-v1 spec version, lane labels renamed to the neutral names; kept for comparison only)",
   "type": "object",
   "required": ["node_id", "domain_lane", "privacy_policy", "screen_to_room_rule"],
   "properties": {
     "node_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
     "domain_lane": {
       "type": "string",
-      "enum": ["personal_edge", "fellowship_service", "clinical_care_bridge", "open_research"]
+      "enum": ["personal_edge", "community_service", "care_referral", "open_research"]
     },
     "privacy_policy": {
       "type": "object",

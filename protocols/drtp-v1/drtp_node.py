@@ -5,15 +5,24 @@
 #
 # What this file claims (each item is checked in tests/test_drtp.py):
 #   * The weight matrix is normalised to spectral norm exactly 1 (SVD, not power iteration).
-#   * One equilibrium step is a contraction with Lipschitz constant
+#   * One equilibrium step, z <- (1-kappa)(z + step*tanh(W[cos z; sin z] + U x)) + kappa*o,
+#     is a contraction in z with Lipschitz constant
 #         L = (1 - kappa) * (1 + step * ||W||_2)
 #     in the Euclidean norm, because the embedding theta -> (cos theta, sin theta) has a Jacobian
 #     of norm exactly 1 and |tanh'| <= 1. The spec's defaults give L = 0.65 * 1.25 = 0.8125 < 1.
 #     The constructor refuses settings with L >= 1.
-#   * Consequently there is exactly one fixed point for a given origin and W, and every
-#     input converges to it geometrically (Banach fixed-point theorem).
+#   * Consequently, for a given input x, origin and W there is exactly one fixed point z*(x),
+#     and every starting point converges to it geometrically (Banach fixed-point theorem).
+#   * The input shapes the fixed point (v1.1 fix): U has full column rank, so distinct inputs
+#     give distinct fixed points (tanh is injective), and
+#         |z*(x1) - z*(x2)| <= (1-kappa) * step * ||U||_2 / (1 - L) * |x1 - x2|.
+#     In v1.0 (the spec), the input was only the starting point, so every input settled to
+#     the same point.
+#   * settle() stops only when the a-posteriori bound L/(1-L) * |z_k - z_{k-1}| < tol, which
+#     guarantees |z_k - z*| < tol. The default step budget (500) covers the spec's kappa = 0.35;
+#     the spec's 24-step default converged for only 19 of 200 random starts there.
 #   * At that fixed point, |z* - origin|_inf <= step * (1 - kappa) / kappa.
-#   * With alpha < gamma the origin stays within alpha * B / (gamma - alpha) of zero, where
+#   * With alpha < gamma (strictly; for example alpha = 0.008, gamma = 0.012) the origin stays within alpha * B / (gamma - alpha) of zero, where
 #     B = step * (1 - kappa) / kappa, for any number of cycles. alpha >= gamma is refused.
 # What this file does NOT claim: anything about people, sycophancy, drift in language models,
 # or privacy levels. See README.md for open hypotheses.
@@ -25,7 +34,7 @@ class ContinuousToroidalMirror:
     """Equilibrium layer on angle coordinates with a bounded, slowly updated origin."""
 
     def __init__(self, dim, kappa=0.35, alpha=0.008, gamma=0.012, step=0.25, seed=0,
-                 allow_unsafe=False):
+                 input_dim=None, allow_unsafe=False):
         if dim < 1:
             raise ValueError("dim must be >= 1")
         if not 0.0 < kappa <= 1.0:
@@ -39,6 +48,12 @@ class ContinuousToroidalMirror:
         rng = np.random.default_rng(seed)
         w = rng.standard_normal((dim, 2 * dim))
         self.W = w / np.linalg.svd(w, compute_uv=False)[0]  # exact spectral norm 1
+        self.input_dim = dim if input_dim is None else int(input_dim)
+        if not 1 <= self.input_dim <= dim:
+            raise ValueError("input_dim must be between 1 and dim (U needs full column rank)")
+        # U: orthonormal columns (full column rank, ||U||_2 = 1), so U x1 != U x2 when x1 != x2.
+        q, _ = np.linalg.qr(rng.standard_normal((dim, self.input_dim)))
+        self.U = q[:, : self.input_dim]
         self.origin = np.zeros(dim)
         if self.lipschitz() >= 1.0 and not allow_unsafe:
             raise ValueError("step map is not a contraction: (1-kappa)*(1+step*||W||) >= 1")
@@ -54,6 +69,11 @@ class ContinuousToroidalMirror:
         """Bound on |z* - origin|_inf at the fixed point."""
         return self.step * (1.0 - self.kappa) / self.kappa
 
+    def input_sensitivity_bound(self):
+        """Bound on |z*(x1) - z*(x2)| / |x1 - x2| (Euclidean)."""
+        u = float(np.linalg.svd(self.U, compute_uv=False)[0])
+        return (1.0 - self.kappa) * self.step * u / (1.0 - self.lipschitz())
+
     def origin_bound(self):
         """Bound on |origin|_inf for alpha < gamma, starting from origin = 0."""
         return self.alpha * self.offset_bound() / (self.gamma - self.alpha)
@@ -63,17 +83,28 @@ class ContinuousToroidalMirror:
     def _to_circle(theta):
         return np.concatenate([np.cos(theta), np.sin(theta)], axis=-1)
 
-    def step_map(self, z, origin=None):
+    def _drive(self, x):
+        if x is None:
+            return np.zeros(self.dim)
+        x = np.asarray(x, dtype=float)
+        if x.shape != (self.input_dim,):
+            raise ValueError(f"input must have shape ({self.input_dim},)")
+        return self.U @ x
+
+    def step_map(self, z, x=None, origin=None):
         o = self.origin if origin is None else origin
-        delta = np.tanh(self._to_circle(z) @ self.W.T)
+        delta = np.tanh(self._to_circle(z) @ self.W.T + self._drive(x))
         return (1.0 - self.kappa) * (z + self.step * delta) + self.kappa * o
 
-    def settle(self, theta, max_steps=24, tol=1e-4):
-        """Iterate the step map. Returns (z, steps_taken, converged)."""
-        z = np.array(theta, dtype=float)
+    def settle(self, x=None, z0=None, max_steps=500, tol=1e-6):
+        """Find the fixed point for input x, starting from z0 (default: the origin).
+        Stops when the guaranteed error bound L/(1-L)*|z_k - z_{k-1}|_2 < tol.
+        Returns (z, steps_taken, converged)."""
+        L = self.lipschitz()
+        z = self.origin.copy() if z0 is None else np.array(z0, dtype=float)
         for k in range(1, max_steps + 1):
-            z_new = self.step_map(z)
-            if np.max(np.abs(z_new - z)) < tol:
+            z_new = self.step_map(z, x)
+            if L / (1.0 - L) * np.linalg.norm(z_new - z) < tol:
                 return z_new, k, True
             z = z_new
         return z, max_steps, False
@@ -84,9 +115,9 @@ class ContinuousToroidalMirror:
         self.origin = (1.0 - self.gamma) * self.origin + self.alpha * m
         return self.origin
 
-    def forward(self, theta_batch, max_steps=24, tol=1e-4):
-        theta_batch = np.atleast_2d(theta_batch)
-        out = np.stack([self.settle(t, max_steps, tol)[0] for t in theta_batch])
+    def forward(self, x_batch, max_steps=500, tol=1e-6):
+        x_batch = np.atleast_2d(x_batch)
+        out = np.stack([self.settle(x, max_steps=max_steps, tol=tol)[0] for x in x_batch])
         self.update_origin(out)
         return out
 

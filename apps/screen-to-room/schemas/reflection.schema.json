@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:human-first-ai:screen-to-room:reflection",
+  "title": "Zero-score reflection (stored on this device only)",
+  "description": "SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). Free-text prompts only: no numbers, ratings or labels. Must end with one next offline step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "plan_id", "date", "noticed", "next_offline_step"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-f0-9]{12}$" },
+    "plan_id": { "type": "string", "pattern": "^[a-f0-9]{12}$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "noticed": { "type": "string", "maxLength": 2000 },
+    "carry_forward": { "type": "string", "maxLength": 2000 },
+    "next_offline_step": { "type": "string", "minLength": 1, "maxLength": 200 }
+  }
+}

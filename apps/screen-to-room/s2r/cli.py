@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: MIT
+# Contributor: Grok (Grokbot). Command-line interface for the Screen-to-Room alpha.
+import argparse
+import datetime as dt
+import getpass
+import json
+import pathlib
+import shutil
+import sys
+import tempfile
+
+from . import __version__, invite, lab, patterns
+from .paths import SAMPLE_STORE
+from .records import RecordError, load_node_manifest, new_id
+from .store import Store
+
+
+def _today():
+    return dt.date.today().isoformat()
+
+
+def cmd_check(args, store):
+    m = load_node_manifest()
+    data = store.load()
+    print(f"node manifest OK: {m['node_id']} ({m['domain_lane']}), scoring off, "
+          f"raw text local only, transient-contact TTL {m['privacy_policy']['transient_contact_ttl_seconds']}s")
+    print(f"store OK: {store.path} ({len(data['plans'])} plans, {len(data['reflections'])} reflections)")
+
+
+def cmd_plan(args, store):
+    plan = {"id": new_id(), "title": args.title, "offline_step": args.kind, "options": args.when,
+            "duration_minutes": args.minutes, "status": "planned", "created": _today()}
+    if args.place:
+        plan["place"] = args.place
+    if args.note:
+        plan["note"] = args.note
+    store.add_plan(plan)
+    print(f"planned {plan['id']}: {plan['title']} ({invite.STEP_WORDS[plan['offline_step']]})")
+    return plan
+
+
+def cmd_list(args, store):
+    data = store.load()
+    reflected = {r["plan_id"] for r in data["reflections"]}
+    if not data["plans"]:
+        print("no plans yet")
+    for p in data["plans"]:
+        when = ", ".join(invite.human_time(o) for o in p["options"])
+        mark = " (reflected)" if p["id"] in reflected else ""
+        print(f"{p['id']}  {p['status']:<13} {p['title']}: {when}{mark}")
+
+
+def cmd_invite(args, store):
+    plan = store.get_plan(args.plan_id)
+    text = invite.invite_text(plan)
+    print(text)
+    if args.ics:
+        out = pathlib.Path(args.ics)
+        out.write_text(invite.ics(plan, args.option))
+        print(f"\ncalendar file written: {out}")
+    if args.sms:
+        prompt = "Phone number for this one message (not saved): "
+        number = getpass.getpass(prompt) if sys.stdin.isatty() else sys.stdin.readline()
+        contact = invite.TransientContact(number.strip())
+        number = None  # drop the local reference too
+        link = contact.hand_off(text)
+        print(f"\nopen this on your phone to send: {link}")
+        print(f"contact purged: {contact.purged}")
+
+
+def cmd_done(args, store):
+    p = store.set_status(args.plan_id, "not_this_time" if args.not_this_time else "happened")
+    print(f"{p['id']} marked {p['status']}")
+    if p["status"] == "happened":
+        print("optional: s2r reflect " + p["id"] + " --next \"...\"")
+
+
+def cmd_reflect(args, store):
+    r = {"id": new_id(), "plan_id": args.plan_id, "date": _today(), "noticed": args.noticed or "",
+         "next_offline_step": args.next}
+    if args.carry:
+        r["carry_forward"] = args.carry
+    store.add_reflection(r)
+    print(f"reflection saved on this device. Next offline step: {r['next_offline_step']}")
+
+
+def cmd_export(args, store):
+    out = pathlib.Path(args.out) if args.out else store.dir / "patterns-export.json"
+    store.dir.mkdir(parents=True, exist_ok=True)
+    payload = patterns.write_export(store.load(), load_node_manifest(), out)
+    print(json.dumps(payload, indent=2))
+    print(f"written locally to {out} (not sent anywhere)")
+
+
+def cmd_lab(args, store):
+    for k, v in lab.run().items():
+        print(f"{k}: {v}")
+
+
+def cmd_wipe(args, store):
+    if not args.yes:
+        print("add --yes to erase all plans and reflections on this device")
+        return
+    print("erased" if store.wipe() else "nothing to erase")
+
+
+def cmd_load_sample(args, store):
+    if store.load()["plans"]:
+        raise RecordError("store is not empty; run wipe --yes first")
+    store.save(json.loads(SAMPLE_STORE.read_text()))
+    print(f"sample data loaded into {store.path}")
+
+
+def cmd_serve(args, store):
+    from .server import make_server
+    httpd = make_server(args.port)
+    print(f"Screen-to-Room alpha: http://127.0.0.1:{args.port}/  (local only; Ctrl+C to stop)", flush=True)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+
+
+def cmd_demo(args, store):
+    tmp = pathlib.Path(args.keep) if args.keep else pathlib.Path(tempfile.mkdtemp(prefix="s2r-demo-"))
+    s = Store(tmp)
+    run = lambda argv, stdin=None: main(["--data-dir", str(tmp)] + argv, stdin=stdin)  # noqa: E731
+    print(f"== Screen-to-Room alpha {__version__} demo (data in {tmp}) ==\n")
+    print("-- 1. check this node's manifest against the DRTP-v1 schema"); run(["check"])
+    print("\n-- 2. load the sample data"); run(["load-sample"]); run(["list"])
+    print("\n-- 3. plan something offline")
+    run(["plan", "--title", "Dinner at our place", "--kind", "in_person", "--place", "Home [sample]",
+         "--when", "2026-12-18T18:30", "--when", "2026-12-19T18:00", "--minutes", "120"])
+    pid = s.load()["plans"][-1]["id"]
+    print("\n-- 4. software does the logistics: invite text, calendar file, one-time text hand-off")
+    run(["invite", pid, "--ics", str(tmp / "dinner.ics"), "--sms"], stdin="555-0123\n")
+    raw = (tmp / "store.json").read_text()
+    print(f"phone number present in the store file: {'5550123' in raw.replace('-', '') or '555-0123' in raw}")
+    print("\n-- 5. it happened offline; a zero-score reflection ends with the next offline step")
+    run(["done", pid])
+    run(["reflect", pid, "--noticed", "Setting the date early made it easy.", "--next", "Invite them to the Saturday market."])
+    print("\n-- 6. optional: clipped, noised structural pattern, written locally only")
+    run(["export-patterns"])
+    print("\n-- 7. the DRTP-v1.1 equilibrium layer: distinct inputs, distinct fixed points"); run(["lab"])
+    print("\n-- 8. erase everything on this device"); run(["wipe", "--yes"])
+    if not args.keep:
+        shutil.rmtree(tmp)
+    print("\ndemo complete")
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="s2r", description="Screen-to-Room alpha: software does the logistics, the time goes offline.")
+    p.add_argument("--data-dir", help="where the store lives (default: $S2R_DATA_DIR or ~/.local/share/screen-to-room)")
+    p.add_argument("--version", action="version", version=__version__)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check", help="validate the node manifest and the local store").set_defaults(fn=cmd_check)
+    sp = sub.add_parser("plan", help="plan an in-person meeting or a phone call")
+    sp.add_argument("--title", required=True)
+    sp.add_argument("--kind", choices=["in_person", "phone_call"], default="in_person")
+    sp.add_argument("--place")
+    sp.add_argument("--when", action="append", required=True, help="YYYY-MM-DDTHH:MM, up to 3 times")
+    sp.add_argument("--minutes", type=int, default=60)
+    sp.add_argument("--note")
+    sp.set_defaults(fn=cmd_plan)
+    sub.add_parser("list", help="list plans").set_defaults(fn=cmd_list)
+    sp = sub.add_parser("invite", help="print invite text; optionally write a calendar file or hand off to messages")
+    sp.add_argument("plan_id")
+    sp.add_argument("--ics")
+    sp.add_argument("--option", type=int, default=0)
+    sp.add_argument("--sms", action="store_true", help="read a phone number from stdin, build an sms: link, purge it")
+    sp.set_defaults(fn=cmd_invite)
+    sp = sub.add_parser("done", help="mark a plan as happened (or not this time)")
+    sp.add_argument("plan_id")
+    sp.add_argument("--not-this-time", action="store_true")
+    sp.set_defaults(fn=cmd_done)
+    sp = sub.add_parser("reflect", help="zero-score reflection that ends with a next offline step")
+    sp.add_argument("plan_id")
+    sp.add_argument("--next", required=True)
+    sp.add_argument("--noticed")
+    sp.add_argument("--carry")
+    sp.set_defaults(fn=cmd_reflect)
+    sp = sub.add_parser("export-patterns", help="write a clipped, noised structural pattern to a local file")
+    sp.add_argument("--out")
+    sp.set_defaults(fn=cmd_export)
+    sub.add_parser("lab", help="show the DRTP-v1.1 fixed-point properties").set_defaults(fn=cmd_lab)
+    sp = sub.add_parser("wipe", help="erase all local data")
+    sp.add_argument("--yes", action="store_true")
+    sp.set_defaults(fn=cmd_wipe)
+    sub.add_parser("load-sample", help="load sample data into an empty store").set_defaults(fn=cmd_load_sample)
+    sp = sub.add_parser("serve", help="serve the web UI on 127.0.0.1")
+    sp.add_argument("--port", type=int, default=8765)
+    sp.set_defaults(fn=cmd_serve)
+    sp = sub.add_parser("demo", help="run the whole flow in a temporary folder")
+    sp.add_argument("--keep", help="keep the demo data in this folder")
+    sp.set_defaults(fn=cmd_demo)
+    return p
+
+
+def main(argv=None, stdin=None):
+    args = build_parser().parse_args(argv)
+    old = sys.stdin
+    if stdin is not None:
+        import io
+        sys.stdin = io.StringIO(stdin)
+    try:
+        load_node_manifest()  # refuse to run with an invalid or permissive manifest
+        args.fn(args, Store(args.data_dir))
+        return 0
+    except (RecordError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    finally:
+        sys.stdin = old

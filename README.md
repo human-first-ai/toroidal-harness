@@ -16,6 +16,8 @@ Small, offline, dependency-free simulations of a closed "return" loop versus a o
 | `apps/toroidal-resonant-network/v2-grok/` | **Experimental, unreviewed** | v1 plus an adaptive reference ("living origin") with a documented bound (\|o\| ≤ 3; seed share ≥ β) and step-through narration. | **Illustrative sim**; sweep results below are **Reproduced (toy model)** |
 | `audit/grok-v1/` | Scripts + small outputs | Re-runs of EXP-1 (origin rule), EXP-2 (coupled oscillators), EXP-3 (equilibrium layer), EXP-5 (privacy aggregation). | **Reproduced** where numbers match; **Refuted** where they do not (below) |
 | `audit/grok-v2/` | Scripts + small outputs | Unmodified copy of a second author's harness (`gemini_exp1_exp2_harness.py`), its re-runs, and the EXP-6 folded-memory checks. | **Reproduced** / **Refuted** / **Open hypothesis** (below) |
+| `apps/screen-to-room/` | **Alpha 0.1** (see `ALPHA.md`) | A local-first planner (CLI and web UI): software handles the invite, calendar file and one-time text hand-off; every plan ends in person or on a call. No scoring, notes stay on the device, phone numbers purged at hand-off. | Working tool; whether it changes anything for people is an **Open hypothesis** |
+| `protocols/drtp-v1/` | v1.1 | Node manifest schema and validator, and a NumPy equilibrium layer whose input shapes its fixed point, with tested contraction and origin bounds. | **Reproduced** (properties of this code) |
 | `tests/` | Headless-browser tests and a stability sweep | Console-error check, readout computation, long-run boundedness. | Verification of the pages, not of any claim about people |
 
 ## Results at a glance (see `docs/AUDIT-SUMMARY.md`)
@@ -27,6 +29,7 @@ Small, offline, dependency-free simulations of a closed "return" loop versus a o
 | Kuramoto critical coupling K_c = 2σ√(2/π) ≈ 0.40 (σ=0.25); order parameter R(∞) ≈ 0.095 uncoupled, 0.850 at K=0.6 | Reproduced (toy model) | Settled. The reported 0.24 / 0.92 are **refuted** |
 | Privacy aggregation: ε ≈ 3.5 (add/remove) to 8.0 (replace-one) for **one** round, growing each round | Reproduced | The earlier "ε ≈ 0.42" is **refuted** |
 | Equilibrium layer convergence: ~1/200 at κ=0.35, ~110–120/200 at κ=0.6, 198–200/200 at κ=0.9 | Reproduced | "Converges for any input" is an **open hypothesis**; the contraction proof fails |
+| DRTP-v1.1 layer (radians, no wrap, input term `U x`): contraction with L = 0.8125 at κ=0.35; distinct inputs give distinct fixed points; 200/200 converge within the error bound | Reproduced | A different formulation from the row above; see `protocols/drtp-v1/README.md` |
 | Folded memory: carried state is fixed-size, but the fold costs O(L²), is order-blind, and recall equals a plain average | Reproduced (negative) | A trained, direction-aware version is an **open hypothesis** |
 
 ## Do not quote
@@ -54,6 +57,12 @@ python3 tests/v2-grok/test_v2.py
 
 # stability sweep (writes sweep_rows.json in the current directory; analyze.py reads it)
 cd tests/v2-grok && node sweep.mjs && python3 analyze.py
+
+# Screen-to-Room alpha and the DRTP-v1.1 protocol (Python 3 with numpy and jsonschema)
+python3 apps/screen-to-room/s2r.py demo
+python3 apps/screen-to-room/s2r.py serve      # http://127.0.0.1:8765/
+python3 -m unittest discover -s apps/screen-to-room/tests -v
+(cd protocols/drtp-v1 && python3 -m unittest discover -s tests -v)
 
 # audit reruns (each writes its *_out.json next to the script)
 cd audit/grok-v1 && python3 exp3_gemini_layer.py && python3 exp5_dp.py
