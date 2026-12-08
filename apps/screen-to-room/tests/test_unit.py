@@ -131,12 +131,13 @@ class TransientContactTests(unittest.TestCase):
 
 class InviteTests(unittest.TestCase):
     def test_invite_text(self):
-        t = invite.invite_text(PLAN)
+        t = invite.invite_text(PLAN, tz="America/Chicago")  # explicit: CI machines run in UTC
         self.assertIn("Coffee and a walk, in person.", t)
         self.assertIn("1. Sat Dec 12, 2026, 9:30 AM", t)  # beta 0.4: the year is in the invite
         self.assertIn("2. Sun Dec 13, 2026, 10:00 AM", t)
         self.assertIn("\nTime zone: Chicago (UTC-6)\n", t)  # and the time zone
         self.assertTrue(t.endswith("Reply with what works for you."))
+        self.assertIn("\nTime zone: UTC\n", invite.invite_text(PLAN, tz="UTC"))
 
     def test_ics_is_minimal_and_correct(self):
         s = invite.ics(PLAN, 0, tz=CHICAGO)

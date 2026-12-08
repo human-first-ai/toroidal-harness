@@ -137,7 +137,7 @@ class PythonJavaScriptParityTests(unittest.TestCase):
                               f"const S = merge(rd('en'), rd('{lang}'));"
                               f"const ps = {json.dumps(plans)};"
                               "console.log(JSON.stringify(ps.map(p => [inviteText(p, S), ics(p, 0, new Date(Date.UTC(2026,11,7,12,0,0)))])))")
-                want = [[invite.invite_text(p, lang), invite.ics(p, 0, now=now, tz=ZoneInfo("America/Chicago"))] for p in plans]
+                want = [[invite.invite_text(p, lang, tz="America/Chicago"), invite.ics(p, 0, now=now, tz=ZoneInfo("America/Chicago"))] for p in plans]
                 self.assertEqual(got, want)
 
 
