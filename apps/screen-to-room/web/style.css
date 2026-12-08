@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). */
-:root { --slate: #1E242B; --amber: #D9A05B; --cream: #F4EFE6; --ink: #1E242B; --muted: #5a6470; }
+:root { --slate: #1E242B; --amber: #D9A05B; --focus: #8A5200; --field: #767676; --cream: #F4EFE6; --ink: #1E242B; --muted: #5a6470; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--cream); color: var(--ink); }
 header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 1rem; }
@@ -12,14 +12,14 @@ section { background: #fff; border-radius: .7rem; padding: 1rem 1.2rem; margin: 
 h2 { margin-top: 0; font-size: 1.2rem; }
 label { display: block; margin: .5rem 0; font-weight: 600; }
 label.inline { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; min-width: 44px; padding: 0 .4rem; margin-right: 1rem; font-weight: 400; cursor: pointer; }
-input, textarea { min-height: 44px; display: block; width: 100%; margin-top: .2rem; padding: .5rem; font: inherit; border: 1px solid #b9b2a6; border-radius: .4rem; background: #fffdf9; }
+input, textarea { min-height: 44px; display: block; width: 100%; margin-top: .2rem; padding: .5rem; font: inherit; border: 1px solid var(--field); border-radius: .4rem; background: #fffdf9; }
 label.inline input { display: inline; width: 1.2rem; height: 1.2rem; min-height: 0; margin: 0; }
 fieldset { border: 1px solid #ddd5c8; border-radius: .4rem; }
-.times { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 .8rem; }
+.times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); gap: 0 .8rem; }
 button { min-height: 44px; min-width: 44px; font: inherit; padding: .5rem 1rem; border: 0; border-radius: .4rem; background: var(--slate); color: var(--cream); cursor: pointer; margin: .3rem .3rem .3rem 0; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, h2:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, h2:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Date/time inputs focus an inner segment, which never matches :focus-visible on the input itself. */
-input[type="datetime-local"]:focus, input[type="datetime-local"]:focus-within { outline: 3px solid var(--amber); outline-offset: 2px; }
+input[type="datetime-local"]:focus, input[type="datetime-local"]:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 button.secondary { background: #e9e2d6; color: var(--ink); }
 button.danger { background: #7a2e22; }
 .row { display: flex; flex-wrap: wrap; }
@@ -27,7 +27,7 @@ button.danger { background: #7a2e22; }
 .error { color: #8a2a1c; font-weight: 600; min-height: 1em; }
 #plans { list-style: none; padding: 0; margin: 0; }
 #plans li { border-top: 1px solid #eee6da; padding: .6rem 0; }
-#plans .title { font-weight: 700; }
+#plans .title { font-weight: 700; font-size: 1rem; margin: 0; }
 #plans .meta { color: var(--muted); font-size: .95rem; }
 footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
 @media (max-width: 480px) { h1 { font-size: 1.4rem; } section { padding: .8rem; } }
@@ -36,11 +36,35 @@ button:disabled { opacity: .7; cursor: progress; }
 /* Beta 0.3: language switch in the header; long translated labels wrap instead of overflowing. */
 header .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 label.lang { display: inline-flex; align-items: center; gap: .4rem; margin: 0; font-weight: 400; }
-select { min-height: 44px; min-width: 44px; font: inherit; padding: .3rem .5rem; border: 1px solid #b9b2a6; border-radius: .4rem; background: #fffdf9; color: var(--ink); }
-select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+select { min-height: 44px; min-width: 44px; font: inherit; padding: .3rem .5rem; border: 1px solid var(--field); border-radius: .4rem; background: #fffdf9; color: var(--ink); }
+select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 label, button, legend, .hint, .error, #plans .meta { overflow-wrap: anywhere; }
 button { max-width: 100%; white-space: normal; text-align: center; }
 /* Beta 0.4: optional "what's in my hands" questions and writing timer. */
 fieldset.hands, fieldset.timer { margin: .8rem 0; }
 legend { font-weight: 600; padding: 0 .3rem; }
 .timer-display { font-size: 1.4rem; font-variant-numeric: tabular-nums; margin: .3rem 0; min-height: 1.4em; }
+/* Beta 0.4: fixes from beta round 1, backup, share links, the loom. */
+input, select, textarea { max-width: 100%; min-width: 0; }
+input[type="datetime-local"] { font-size: 1rem; }
+h3:focus-visible, p:focus-visible, figure:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+input[type="checkbox"]:focus-visible, input[type="file"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.field-error { color: #8a2a1c; font-weight: 600; margin: 0 0 .4rem; }
+.field-error:empty, .count:empty { display: none; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border: 2px solid #8a2a1c; }
+.count.over { color: #8a2a1c; font-weight: 600; }
+.warn { border-left: 4px solid #8a2a1c; padding: .3rem .6rem; background: #fdf1ee; margin: .5rem 0; }
+#invite-text { resize: vertical; overflow: hidden; }
+.share, #backup-form, #restore-form { margin-top: 1rem; }
+#link-panel { border: 2px solid var(--slate); }
+#link-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; margin: .5rem 0; }
+#link-panel dt { font-weight: 600; }
+#link-panel dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { #link-panel dl { grid-template-columns: 1fr; } #link-panel dd { margin-bottom: .4rem; } }
+.loom { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+.loom button.thread { background: transparent; color: var(--ink); padding: .3rem; width: 8rem; display: flex; flex-direction: column; align-items: center; border: 1px solid #ddd5c8; }
+.loom .caption { font-size: .85rem; overflow-wrap: anywhere; }
+svg.weave { width: 100%; max-width: 6.5rem; height: auto; display: block; }
+#keepsake-figure { margin: .5rem 0; }
+#keepsake-figure svg.weave, #link-body svg.weave { max-width: 14rem; }
+figcaption { font-weight: 600; margin-top: .3rem; }
