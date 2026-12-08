@@ -89,7 +89,8 @@ class EquilibriumTests(unittest.TestCase):
             for i in range(3000):
                 x = rng.uniform(-np.pi, np.pi, 8) * 3
                 y = x + rng.standard_normal(8) * 10.0 ** rng.uniform(-8, 0.5)
-                r = np.linalg.norm(m.step_map(x) - m.step_map(y)) / np.linalg.norm(x - y)
+                u = rng.standard_normal(8)
+                r = np.linalg.norm(m.step_map(x, u) - m.step_map(y, u)) / np.linalg.norm(x - y)
                 worst = max(worst, r)
             with self.subTest(kappa=kappa):
                 self.assertLess(L, 1.0)
@@ -104,36 +105,77 @@ class EquilibriumTests(unittest.TestCase):
             J = np.stack([(m.step_map(x + h * e) - m.step_map(x - h * e)) / (2 * h) for e in np.eye(6)], 1)
             self.assertLessEqual(np.linalg.svd(J, compute_uv=False)[0], m.lipschitz() + 1e-6)
 
-    def test_all_inputs_converge_to_one_fixed_point(self):
+    def test_every_start_converges_to_one_fixed_point_per_input(self):
         rng = np.random.default_rng(5)
         m = ContinuousToroidalMirror(8, kappa=0.35, seed=6)
+        x = rng.standard_normal(8)
         ends = []
         for _ in range(200):
-            z, k, ok = m.settle(rng.uniform(-np.pi, np.pi, 8), max_steps=200, tol=1e-10)
+            z, k, ok = m.settle(x, z0=rng.uniform(-np.pi, np.pi, 8), tol=1e-10)
             self.assertTrue(ok)
             ends.append(z)
         ends = np.array(ends)
         self.assertLess(np.max(np.abs(ends - ends[0])), 1e-8)
-        # fixed point satisfies its own equation
-        self.assertLess(np.max(np.abs(m.step_map(ends[0]) - ends[0])), 1e-9)
+        # the fixed point satisfies its own equation
+        self.assertLess(np.max(np.abs(m.step_map(ends[0], x) - ends[0])), 1e-9)
 
     def test_fixed_point_stays_near_origin(self):
         rng = np.random.default_rng(7)
         for kappa in (0.25, 0.35, 0.6, 0.9):
             m = ContinuousToroidalMirror(8, kappa=kappa, seed=8)
             m.origin = rng.uniform(-3, 3, 8)
-            z, _, ok = m.settle(np.zeros(8), max_steps=500, tol=1e-12)
+            z, _, ok = m.settle(rng.standard_normal(8) * 5, max_steps=2000, tol=1e-12)
             with self.subTest(kappa=kappa):
                 self.assertTrue(ok)
                 self.assertLessEqual(np.max(np.abs(z - m.origin)), m.offset_bound() + 1e-9)
 
-    def test_converged_output_does_not_depend_on_input(self):
-        # A direct consequence of contraction, and a design finding: as specified, the settled
-        # output carries no information about the input. Only the transient does.
-        m = ContinuousToroidalMirror(8, seed=9)
-        a, _, _ = m.settle(np.full(8, 2.5), max_steps=300, tol=1e-12)
-        b, _, _ = m.settle(np.full(8, -2.5), max_steps=300, tol=1e-12)
-        self.assertLess(np.max(np.abs(a - b)), 1e-9)
+    def test_distinct_inputs_give_distinct_fixed_points(self):
+        # v1.1 fix: the input enters the map through U (full column rank), so it shapes z*.
+        rng = np.random.default_rng(9)
+        for kappa in (0.25, 0.35, 0.6, 0.9):
+            m = ContinuousToroidalMirror(8, kappa=kappa, seed=9, input_dim=5)
+            self.assertEqual(np.linalg.matrix_rank(m.U), 5)
+            S = m.input_sensitivity_bound()
+            for _ in range(300):
+                x1 = rng.standard_normal(5) * 2
+                x2 = x1 + rng.standard_normal(5) * 10.0 ** rng.uniform(-4, 0.5)
+                z1, _, ok1 = m.settle(x1, tol=1e-13, max_steps=5000)
+                z2, _, ok2 = m.settle(x2, tol=1e-13, max_steps=5000)
+                with self.subTest(kappa=kappa):
+                    self.assertTrue(ok1 and ok2)
+                    d = np.linalg.norm(z1 - z2)
+                    self.assertGreater(d, 0.0)
+                    self.assertLessEqual(d, S * np.linalg.norm(x1 - x2) * (1 + 1e-6) + 1e-11)
+
+    def test_same_input_from_different_starts_gives_same_point(self):
+        m = ContinuousToroidalMirror(8, seed=10)
+        x = np.linspace(-1, 1, 8)
+        a, _, _ = m.settle(x, z0=np.full(8, 2.5), tol=1e-12)
+        b, _, _ = m.settle(x, z0=np.full(8, -2.5), tol=1e-12)
+        self.assertLess(np.max(np.abs(a - b)), 1e-10)
+
+    def test_default_budget_converges_at_spec_kappa_with_guaranteed_error(self):
+        # The spec's 24-step default converged for 19/200 starts at kappa 0.35. The new default
+        # stopping rule converges for all of them, and the true error is below tol.
+        rng = np.random.default_rng(11)
+        m = ContinuousToroidalMirror(8, kappa=0.35, seed=6)
+        steps = []
+        for _ in range(200):
+            x = rng.standard_normal(8)
+            z0 = rng.uniform(-np.pi, np.pi, 8)
+            z, k, ok = m.settle(x, z0=z0)
+            exact, _, _ = m.settle(x, z0=z, tol=1e-14, max_steps=5000)
+            self.assertTrue(ok)
+            self.assertLess(np.linalg.norm(z - exact), 1e-6)
+            steps.append(k)
+        self.assertLessEqual(max(steps), 500)
+
+    def test_input_shape_is_checked(self):
+        m = ContinuousToroidalMirror(8, input_dim=3)
+        with self.assertRaises(ValueError):
+            m.settle(np.zeros(8))
+        with self.assertRaises(ValueError):
+            ContinuousToroidalMirror(4, input_dim=5)
 
 
 class OriginTests(unittest.TestCase):
@@ -141,8 +183,8 @@ class OriginTests(unittest.TestCase):
         for a, g in ((0.008, 0.012), (0.009, 0.010)):
             m = ContinuousToroidalMirror(8, alpha=a, gamma=g, seed=10)
             bound, worst = m.origin_bound(), 0.0
-            for _ in range(20000):  # converged settle each cycle, persistent biased input
-                z, _, ok = m.settle(m.origin + 1.0, max_steps=200, tol=1e-11)
+            for _ in range(20000):  # converged settle each cycle
+                z, _, ok = m.settle(np.ones(8), tol=1e-11)  # persistent input
                 self.assertTrue(ok)
                 m.update_origin(z)
                 worst = max(worst, np.max(np.abs(m.origin)))
@@ -155,7 +197,7 @@ class OriginTests(unittest.TestCase):
         start = 2 * m.alpha * B / (m.alpha - m.gamma)  # above the repelling threshold
         m.origin = np.full(8, start)
         for _ in range(3000):
-            z, _, _ = m.settle(m.origin, max_steps=200, tol=1e-11)
+            z, _, _ = m.settle(np.ones(8), tol=1e-11)
             m.update_origin(z)
         self.assertGreater(np.min(m.origin), 10 * start)
 
