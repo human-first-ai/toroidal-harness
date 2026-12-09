@@ -38,6 +38,7 @@ header .top { display: flex; flex-wrap: wrap; align-items: center; justify-conte
 label.lang { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; font-weight: 400; max-width: 100%; }
 /* Beta 0.5.1: at 195 px with large text the label and its select wrap and shrink instead of scrolling sideways. */
 label.lang select { max-width: 100%; min-width: 0; }
+fieldset { min-width: 0; } /* beta 0.5.1: a fieldset is otherwise as wide as its longest word (195 px, large text) */
 /* Long words ("Passphrase", "contraseña") at large text sizes break instead of pushing the page sideways (body rule above). */
 select { min-height: 44px; min-width: 44px; font: inherit; padding: .3rem .5rem; border: 1px solid var(--field); border-radius: .4rem; background: #fffdf9; color: var(--ink); }
 select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }

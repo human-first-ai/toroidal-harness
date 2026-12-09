@@ -254,12 +254,17 @@ with sync_playwright() as p:
         ready(pg)
         pg.click("#load-sample")
         res = {}
-        for px in (24, 32):
-            pg.evaluate(f"document.documentElement.style.fontSize = '{px}px'")
-            res[f"{px}_main"] = hscroll(pg)
-            pg.click("#plans li:first-child button >> nth=0")  # Invite
-            pg.wait_for_selector("#invite-panel:not([hidden])")
-            res[f"{px}_invite"] = hscroll(pg)
+        # The page's own fonts, then DejaVu Sans (wider; what CI runners often have), so the result does not
+        # depend on the fonts of the machine running the test.
+        for fam in ("", "DejaVu Sans"):
+            pg.evaluate("(f) => { document.body.style.fontFamily = f ? `'${f}'` : ''; }", fam)
+            for px in (24, 32):
+                pg.evaluate(f"document.documentElement.style.fontSize = '{px}px'")
+                res[f"{fam or 'page'}_{px}_main"] = hscroll(pg)
+                pg.click("#plans li:first-child button >> nth=0")  # Invite
+                pg.wait_for_selector("#invite-panel:not([hidden])")
+                res[f"{fam or 'page'}_{px}_invite"] = hscroll(pg)
+        pg.evaluate("document.body.style.fontFamily = ''")
         tag = lang[:2]
         ok(f"{tag}_195px_large_text_no_sideways_scroll", all(v <= 0 for v in res.values()), res)
         pg.evaluate("window.scrollTo(0, 0)")
