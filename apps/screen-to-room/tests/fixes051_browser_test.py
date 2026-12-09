@@ -229,7 +229,7 @@ with sync_playwright() as p:
     pu.evaluate("window.__checkUpdate()")
     pu.wait_for_timeout(500)
     ok("worker_reports_the_same_version", pu.is_hidden("#update-notice")
-       and pu.evaluate("""() => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = (e) => r(e.data);
+       and pu.evaluate("""() => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = (e) => r(e.data); setTimeout(() => r(null), 3000);
           navigator.serviceWorker.controller.postMessage('s2r-version', [c.port2]); })""") == re.search(r'const VERSION = "([^"]+)"', (APP / "web/sw.js").read_text()).group(1))
     pu.reload()
     ready(pu)
