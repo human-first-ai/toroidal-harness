@@ -1,4 +1,4 @@
-# Screen-to-Room (beta 0.5)
+# Screen-to-Room (beta 0.5.1)
 
 *Contributor: Grok (Grokbot), 2026-12-07 / 2026-12-08. Code: MIT. This prose: CC-BY-4.0.* See `../../ALPHA.md` for the alpha scope and `../../BETA.md` for the beta plan.
 
@@ -92,6 +92,20 @@ python3 $S wipe --yes                              # erase everything (never nee
   - **Co-signing (optional, no server).** You can sign a keepsake (ECDSA P-256) and send a link; the other person checks it, adds their signature and sends a link back. Notes are never signed or shared. Beta 0.5: each keepsake gets its own key, encrypted with the lock and never in backups.
 - **Not done here.** The 36 suggested Spanish wording changes wait for a native speaker. Only clear errors flagged by testers were fixed. All new Spanish strings need review [VERIFY].
 
+## Beta 0.5.1 fixes: tester round 3
+
+Fixes only; see `../../BETA.md` for the full list and what is deferred.
+
+- **Safer delete.** Deleting a plan that has a reflection or a keepsake asks first and says what goes, and names a keepsake you both signed. "Undo delete" survives a reload: the last 5 deleted plans stay on this device for 24 hours (encrypted with the lock, never in backups), and each Undo brings back the newest.
+- **Update notice only for a real update.** The page compares its version with the service worker's; a first install or the same version never shows "new version, reload".
+- **Large text on narrow screens.** No sideways scrolling at 195 px with a 24 px or 32 px root font, in English and Spanish.
+- **Screen readers.** Each "Show passphrase" button names its field. A wrong passphrase on a locked link is announced, again on a second try, and stays when the language changes. "Close" on the link panel goes back to the keepsake or plan it came from.
+- **Older keepsakes.** Keepsakes made in beta 0.4 take their plan's date once ("Date corrected from the plan"), and their signatures and picture stay valid (the signed date is kept in `date_was`; `s2r keepsakes` shows it too).
+- **Keepsake date.** For a plan with several times, an unsigned keepsake can say which time it happened at ("When did it happen?").
+- **Texting on a computer.** "Open in messages" copies the invite and opens nothing; "Copy invite" is the main action.
+- **Calendar files.** Yearly daylight-saving rules in the time zone block (see below).
+- **Sample plans** follow the language until you edit them. Spanish strings [VERIFY native review].
+
 ## Beta 0.5 fixes: tester round 2
 
 Bugs and privacy only; see `../../BETA.md` for the full list and what is deferred.
@@ -114,9 +128,10 @@ Bugs and privacy only; see `../../BETA.md` for the full list and what is deferre
 ## Tests
 
 ```bash
-python3 -m unittest discover -s apps/screen-to-room/tests -v   # 141 unit + integration + parity (node for parity; icalendar optional)
+python3 -m unittest discover -s apps/screen-to-room/tests -v   # 154 unit + integration + parity (node for parity; icalendar optional)
 node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs \
-            apps/screen-to-room/tests/beta04.test.mjs apps/screen-to-room/tests/beta05.test.mjs   # 45 tests
+            apps/screen-to-room/tests/beta04.test.mjs apps/screen-to-room/tests/beta05.test.mjs \
+            apps/screen-to-room/tests/beta051.test.mjs   # 56 tests
 python3 apps/screen-to-room/tests/ui_browser_test.py             # 17 headless-Chrome checks; screenshots-out/
 python3 apps/screen-to-room/tests/mobile_browser_test.py         # 36 checks: iPhone and Pixel emulation (needs icalendar)
 python3 apps/screen-to-room/tests/encryption_browser_test.py     # 16 checks: passphrase lock, Python <-> browser
@@ -130,6 +145,7 @@ python3 apps/screen-to-room/tests/fixes_browser_test.py          # 58 checks: be
 python3 apps/screen-to-room/tests/sharing_browser_test.py        # 64 checks: backups, share links, keepsakes and co-signing across two browsers, axe en+es at 320 px
 python3 apps/screen-to-room/tests/fixes05_browser_test.py        # 62 checks: beta 0.5 fixes (hidden states, keepsake dates, delete + undo, timer focus, 195 px dates, backup wording, Spanish clock and cities)
 python3 apps/screen-to-room/tests/links05_browser_test.py        # 52 checks: pending and duplicate links, locked links, per-keepsake keys, signatures, update notice
+python3 apps/screen-to-room/tests/fixes051_browser_test.py       # 54 checks: beta 0.5.1 fixes (delete question + lasting undo, update notice, 195 px large text, toggle names, link errors, focus, 0.4 keepsakes, desktop texting, calendar rules, keepsake time, samples)
 ```
 
 The browser tests use Playwright for Python and `/usr/bin/google-chrome`, like the repo's other browser tests. CI runs all of them.
@@ -151,5 +167,5 @@ tests/            unit, integration/parity, Node, and browser tests
 
 ## Calendar file and text hand-off details
 
-- **Calendar file (.ics):** RFC 5545, CRLF line endings, lines folded at 75 octets without splitting characters, a UID and a UTC DTSTAMP. Times are wall-clock times in the plan's time zone (`DTSTART;TZID=America/Chicago:...`), with a `VTIMEZONE` block covering that year's clock changes, so any calendar app shows the same moment. One file per time option; the invite text is the description. No attendees or contact details. A time that does not exist (skipped by a clock change) moves forward; a time that happens twice uses the first [VERIFY in more calendar apps].
+- **Calendar file (.ics):** RFC 5545, CRLF line endings, lines folded at 75 octets without splitting characters, a UID and a UTC DTSTAMP. Times are wall-clock times in the plan's time zone (`DTSTART;TZID=America/Chicago:...`), with a `VTIMEZONE` block, so any calendar app shows the same moment. Beta 0.5.1: the block has yearly rules (`RRULE`, e.g. `BYMONTH=3;BYDAY=2SU`) when the zone's clock changes follow one rule from the year before the event to five years after; otherwise it lists the real changes from the year before to the year after [VERIFY imports in Apple Calendar, Google Calendar and Outlook]. One file per time option; the invite text is the description. No attendees or contact details. A time that does not exist (skipped by a clock change) moves forward; a time that happens twice uses the first [VERIFY in more calendar apps].
 - **Text hand-off:** the web UI detects the platform. iPhone and iPad get `sms:NUMBER&body=...`; Android and others get `sms:NUMBER?body=...` (RFC 5724). Groups use `sms:/open?addresses=N1,N2&body=...` on iPhone and `sms:N1,N2?body=...` elsewhere. The body is percent-encoded UTF-8, so emoji and line breaks survive. This has been checked in headless Chrome with iPhone and Pixel emulation, not on real phones [VERIFY].
