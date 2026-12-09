@@ -1,8 +1,8 @@
-# Screen-to-Room beta: plan (0.2 to 0.4 merged, 0.5 fixes in review)
+# Screen-to-Room beta: plan (0.2 to 0.5 merged, 0.5.1 fixes in review)
 
 <!-- Text: CC-BY-4.0. Contributor: Grok (Grokbot). -->
 
-Status (beta 0.5): betas 0.2 to 0.4 are merged on `main`; the beta 0.5 fix pass (below) is in review on branch `beta-v0.5-fixes`. Earlier history: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in review** in pull request #6 (branch `beta-v0.3`). A beta 0.4 pass (DRTP drift tests and the "what's in my hands" reflection, below) is stacked on it in branch `beta-v0.4-pass` and depends on #6. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
+Status (beta 0.5.1): betas 0.2 to 0.5 are merged on `main`; the beta 0.5.1 fix pass (below) is in review on branch `beta-v0.5.1-fixes`. Earlier history: beta 0.2 (M1 to M3) is merged on `main`. The M6 sync design document has not been written yet. Beta 0.3 (M4 and M5) is **in review** in pull request #6 (branch `beta-v0.3`). A beta 0.4 pass (DRTP drift tests and the "what's in my hands" reflection, below) is stacked on it in branch `beta-v0.4-pass` and depends on #6. The alpha (0.1) shipped on `main`. This plan takes the items the alpha put off (see `ALPHA.md`, "Out of scope") and orders them by how much they help the person using the app, weighed against how much privacy risk they add or remove.
 
 The alpha's rules stay the same: no accounts, no scores, rankings or streaks, nothing sent anywhere by the app, and phone numbers kept for 0 seconds.
 
@@ -146,6 +146,29 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
   - Mixing versions: a beta 0.4 copy cannot check a beta 0.5 signature (the signed text no longer has a count); 0.5 checks 0.4 signatures.
   - The 12-hour choice for each Spanish-speaking region comes from the browser's own locale data.
 
+### Beta 0.5.1 fixes: tester round 3
+*Contributor: Grok (Grokbot), 2026-12-08.* Fixes only, same privacy rules as 0.5 (no people counts, a key per keepsake, keys never in backups). Details in `apps/screen-to-room/README.md`.
+- **Deleting a plan (high).** If deleting would also remove a reflection or a keepsake, the app asks first and names what goes ("…also deletes a keepsake you both signed"). "Undo delete" now survives a reload: the last 5 deleted plans are kept on this device for 24 hours (encrypted with the lock, never in backups, dropped by "Replace" and "Erase everything"); each Undo brings back the newest one. After 24 hours they are gone for good, with the signing keys of their keepsakes.
+- **Update notice.** The page asks the service worker for its version and shows "new version, reload" only when that version is newer than the page's own. A first install, the same version taking over again, or an older worker no longer shows it.
+- **Small screens with large text.** No sideways scrolling at 195 px wide with a 24 px or 32 px root font, in English and Spanish (long words wrap; the language and clock settings and the keepsake pictures fit).
+- **Show passphrase buttons.** All 8 have their own accessible name, which starts with the visible text and names the field ("Show passphrase: Type it again", plus the section when two fields share a label). Also fixed: since 0.5 a failed unlock relabelled the show/hide button "Unlock", because the forms took the first button as the submit button.
+- **Locked links.** A wrong or empty passphrase is announced (an alert under the field), is announced again on a second wrong try (emptied first, then set), and stays, translated, when the language changes.
+- **Focus.** "Close" on the link panel returns focus to the keepsake just signed, or to the plan that was already saved, instead of the top of the plan form.
+- **Beta 0.4 keepsakes.** A keepsake made in 0.4 was dated the day it was marked. It now takes its plan's date once (browser and CLI). The old date stays in `date_was`, so its signatures still check, and the picture stays the same. The keepsake says "Date corrected from the plan (was …)". A co-sign link for such a keepsake carries the signed date and form, so the other person can check it (in 0.5 it could not).
+- **Texting on a computer.** "Open in messages" no longer opens an `sms:` link in a new tab on a computer. It copies the invite and says so, and a note says texting is for phones. "Copy invite" is the main action there.
+- **Calendar files.** The time zone block now has yearly rules (`RRULE`, e.g. "second Sunday of March"), checked against the real clock changes from the year before the event to five years after. A zone whose changes follow no single rule over that span (for example Morocco, and Chile, Israel or Egypt in some years) lists the real changes from the year before to the year after instead. The browser and the CLI write the same block.
+- **Keepsake date with several times (was the issue real? yes).** The keepsake took the latest time option already past, silently, and there was no way to correct it. Now, until the keepsake is signed, a "When did it happen?" choice lists the plan's times (the default is unchanged). After signing, the date stays, because a signature covers it.
+- **Also.** The sample plans follow the language (bilingual B6) while they still say exactly what the sample said; anything typed is left alone.
+- **Deferred.** Fewer Tab stops in each date and time field: it is the browser's own control (the written-out time helps instead). No sideways scrolling at 48 px (300%) and above: the plan form's radio labels and other parts still overflow there [VERIFY whether testers need it]. A 0.4 page cannot show the update notice for 0.4 to 0.5 (it has no code for it); from 0.5.1 on it works.
+- Tests: Python 141 → 154, Node 45 → 56, a new browser suite (54 checks); total 710 → 788. 38 deliberate breaks, each caught by at least one test.
+- [VERIFY]:
+  - Delete question and "Undo delete" with screen readers (VoiceOver, TalkBack, NVDA) and on real phones.
+  - The locked-link error announcement (alert, repeated) with real screen readers.
+  - Calendar files with yearly rules imported into Apple Calendar, Google Calendar and Outlook, including a zone that falls back (e.g. America/Santiago).
+  - The update notice on real phones and on the published site, across a real version change.
+  - "Open in messages" on real phones (unchanged there) and on touch laptops (treated as phones).
+  - All new Spanish strings (native review).
+
 ### M6: Device sync, design document only (f)
 - Write `docs/sync-design.md`:
   - End-to-end encryption.
@@ -169,6 +192,7 @@ The alpha's rules stay the same: no accounts, no scores, rankings or streaks, no
 - Whether the writing timer should also have a CLI form, and whether 10 and 20 minutes are the right choices.
 - Beta 0.4: whether share links should ever carry names by default (now: never); whether a co-sign should allow more than two signatures (now: two); whether backups should also be offered from the CLI on a schedule (now: by hand only).
 - Beta 0.5: whether locked share links should become the default (now: optional); whether "Delete" should also be offered for reflections (now: plans only, with undo).
+- Beta 0.5.1: how long deleted plans stay recoverable (now 24 hours, the last 5).
 - Whether to test on real devices (iPhone and Android: `sms:` hand-off, calendar import, PWA install, screen readers) before calling it beta.
 
 ## Not changing
