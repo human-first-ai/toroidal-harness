@@ -235,6 +235,16 @@ with sync_playwright() as p:
     ready(pu)
     pu.wait_for_timeout(800)
     ok("no_notice_after_reload_on_current_version", pu.is_hidden("#update-notice"))
+    # The same check against a worker that reports other versions: only a newer one shows the notice.
+    seen = {}
+    for v in ["s2r-shell-0.5.0-9", "s2r-shell-0.4.9-1", "garbage", "s2r-shell-0.5.1-2", "s2r-shell-0.6.0-1", "s2r-shell-0.5.1-1"]:
+        pu.evaluate("""(v) => { Object.defineProperty(navigator.serviceWorker, 'controller', { configurable: true,
+          get: () => ({ postMessage: (m, ports) => ports[0].postMessage(v) }) }); }""", v)
+        pu.evaluate("window.__checkUpdate()")
+        pu.wait_for_timeout(300)
+        seen[v] = pu.is_visible("#update-notice")
+    ok("notice_only_for_a_newer_version", seen == {"s2r-shell-0.5.0-9": False, "s2r-shell-0.4.9-1": False, "garbage": False,
+       "s2r-shell-0.5.1-2": True, "s2r-shell-0.6.0-1": True, "s2r-shell-0.5.1-1": False}, seen)
     U.close()
 
     # ---- 3. 195 px with large text --------------------------------------------------------------------------------
@@ -294,12 +304,13 @@ with sync_playwright() as p:
     pg.goto(URL + "#" + locked)
     ready(pg)
     pg.wait_for_selector("#link-pass-form:not([hidden])")
-    pg.evaluate("""() => { window.__muts = 0; new MutationObserver((m) => { window.__muts += m.length; })
+    pg.evaluate("""() => { window.__muts = 0; window.__texts = []; new MutationObserver((m) => { window.__muts += m.length; window.__texts.push(document.querySelector('#err-link-pass').textContent); })
       .observe(document.querySelector('#err-link-pass'), { childList: true, characterData: true, subtree: true }); }""")
     pg.fill("#link-pass-form input[name=pass]", "wrong one")
     pg.click("#link-pass-form button[type=submit]")
     pg.wait_for_function("(t) => document.querySelector('#err-link-pass').textContent === t", arg=EN["link.wrong_pass"], timeout=30000)
     first = pg.evaluate("window.__muts")
+    first_texts = pg.evaluate("window.__texts.length")
     ok("link_error_is_an_alert_tied_to_the_field", pg.get_attribute("#err-link-pass", "role") == "alert"
        and "err-link-pass" in pg.get_attribute("#link-pass-form input[name=pass]", "aria-describedby")
        and pg.get_attribute("#link-pass-form input[name=pass]", "aria-invalid") == "true"
@@ -307,7 +318,10 @@ with sync_playwright() as p:
     pg.fill("#link-pass-form input[name=pass]", "wrong one")
     pg.click("#link-pass-form button[type=submit]")
     pg.wait_for_function("(n) => window.__muts > n && document.querySelector('#err-link-pass').textContent.length > 0", arg=first, timeout=30000)
-    ok("same_error_twice_is_announced_again", pg.evaluate("window.__muts") > first and pg.inner_text("#err-link-pass") == EN["link.wrong_pass"])
+    # A screen reader repeats an alert only if its text changes, so the message is emptied first, then set again.
+    again = pg.evaluate("window.__texts").__getitem__(slice(first_texts, None))
+    ok("same_error_twice_is_announced_again", pg.evaluate("window.__muts") > first and pg.inner_text("#err-link-pass") == EN["link.wrong_pass"]
+       and "" in again and again[-1] == EN["link.wrong_pass"] and again.index("") < len(again) - 1, again)
     pg.select_option("#lang-select", "es")
     pg.wait_for_function("() => document.documentElement.lang === 'es'")
     ok("link_error_kept_in_the_new_language", pg.inner_text("#err-link-pass") == ES["link.wrong_pass"]
