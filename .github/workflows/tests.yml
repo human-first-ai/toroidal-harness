@@ -6,6 +6,7 @@
 # Beta 0.3 (2026-12-08): translation (pseudo-locale, Spanish layout and axe) and group-plan tests.
 # Beta 0.4 pass (2026-12-08): DRTP drift/equilibrium suite (runs with the DRTP tests) and the
 # "what's in my hands" reflection + writing timer browser test.
+# Beta 0.5.1 (2026-12-08): calendar DST rules and re-dated keepsakes (Node) and the round 3 fixes (browser).
 name: Tests
 
 on:
@@ -54,7 +55,7 @@ jobs:
         run: python -m unittest discover -s apps/screen-to-room/tests -v
 
       - name: Web page logic, encryption, translation, group, time zone, backup, share-link and keepsake tests (Node)
-        run: node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs apps/screen-to-room/tests/beta04.test.mjs apps/screen-to-room/tests/beta05.test.mjs
+        run: node --test apps/screen-to-room/tests/core.test.mjs apps/screen-to-room/tests/vault.test.mjs apps/screen-to-room/tests/groups_i18n.test.mjs apps/screen-to-room/tests/beta04.test.mjs apps/screen-to-room/tests/beta05.test.mjs apps/screen-to-room/tests/beta051.test.mjs
 
   browser:
     name: Headless browser (legacy pages + Screen-to-Room UI)
@@ -136,6 +137,9 @@ jobs:
 
       - name: Screen-to-Room beta 0.5 links, keys and updates (pending links, duplicates, locked links, per-keepsake keys, signatures, update notice, axe; fails the job if any check fails)
         run: python apps/screen-to-room/tests/links05_browser_test.py
+
+      - name: Screen-to-Room beta 0.5.1 fixes (delete confirm + lasting undo, update notice, 195 px large text, passphrase toggle names, link errors, focus, re-dated keepsakes, desktop invite, calendar DST rules, keepsake time, axe; fails the job if any check fails)
+        run: python apps/screen-to-room/tests/fixes051_browser_test.py
 
       - name: Upload screenshots
         if: always()
