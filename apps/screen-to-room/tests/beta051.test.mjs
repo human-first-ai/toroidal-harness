@@ -96,3 +96,12 @@ test("a 0.5 keepsake signed with its date still verifies (v2) and is not affecte
   assert.deepEqual(await sigForm(k, s), { version: 2, date: "2025-12-06" });
   assert.equal(await verifySig({ ...k, date: "2025-12-07" }, s), false);
 });
+
+test("vtimezone: a rule that holds for three years but breaks later is not used (falls back to the real changes)", () => {
+  for (const [tz, y] of [["Asia/Jerusalem", 2025], ["America/Santiago", 2026], ["Africa/Cairo", 2026]]) {
+    const l = lines(tz, y);
+    assert.equal(rrules(l).length, 0, `${tz} ${y}`);
+    const n = [y - 1, y, y + 1].reduce((a, yy) => a + zoneTransitions(tz, yy).length, 0);
+    assert.equal(l.filter((x) => x.startsWith("DTSTART:") && x !== "DTSTART:19700101T000000").length, n, `${tz} ${y}`);
+  }
+});
