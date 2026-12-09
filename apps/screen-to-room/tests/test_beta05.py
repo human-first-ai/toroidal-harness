@@ -315,7 +315,7 @@ class CliTests(unittest.TestCase):
         self.assertTrue(__version__.startswith("0.5."))
         self.assertIn("0.5", self.cli(["--version"]).stdout)
         self.assertEqual(invite.prodid(), "PRODID:-//human-first-ai//screen-to-room 0.5//EN")
-        self.assertIn('APP_VERSION = "0.5.0"', (WEB / "core.mjs").read_text())
+        self.assertRegex((WEB / "core.mjs").read_text(), r'APP_VERSION = "0\.5\.\d+"')
         self.assertIn('"s2r-shell-0.5.', (WEB / "sw.js").read_text())
         self.assertIn("0.5", EN["app.tag"])
         self.assertIn("0.5", ES["app.tag"])

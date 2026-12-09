@@ -376,7 +376,14 @@ with sync_playwright() as p:
     en = json.loads((SITE / "i18n/en.json").read_text())
     en["app.tag"] = "beta 0.5 preview (test update)"
     (SITE / "i18n/en.json").write_text(json.dumps(en, ensure_ascii=False, indent=2))
-    (SITE / "sw.js").write_text((SITE / "sw.js").read_text().replace('const VERSION = "s2r-shell-0.5.0-1";', 'const VERSION = "s2r-shell-0.5.0-test";'))
+    # A genuinely newer worker (beta 0.5.1: the notice shows only for a newer version than the page's own).
+    sw_new, n_sub = re.subn(r'const VERSION = "s2r-shell-[0-9.]+-\d+";', 'const VERSION = "s2r-shell-0.5.99-1";', (SITE / "sw.js").read_text())
+    assert n_sub == 1, "sw.js VERSION line not found"
+    (SITE / "sw.js").write_text(sw_new)
+    # A real deploy changes the page's own version with it (test_beta051 keeps the two equal).
+    app_new, n_sub = re.subn(r'const SHELL_VERSION = "s2r-shell-[0-9.]+-\d+";', 'const SHELL_VERSION = "s2r-shell-0.5.99-1";', (SITE / "app.js").read_text())
+    assert n_sub == 1, "app.js SHELL_VERSION line not found"
+    (SITE / "app.js").write_text(app_new)
     pu.evaluate("navigator.serviceWorker.getRegistration().then((r) => r.update())")
     pu.wait_for_selector("#update-notice:not([hidden])", timeout=30000)
     ok("update_notice_appears_when_a_new_version_takes_over", pu.inner_text("#update-notice").startswith(EN["update.ready"])
@@ -388,7 +395,7 @@ with sync_playwright() as p:
     ready(pu)
     ok("reload_shows_the_new_version", pu.inner_text(".tag") == "beta 0.5 preview (test update)" and pu.is_hidden("#update-notice"),
        pu.inner_text(".tag"))
-    ok("old_cache_removed", pu.evaluate("caches.keys()") == ["s2r-shell-0.5.0-test"], pu.evaluate("caches.keys()"))
+    ok("old_cache_removed", pu.evaluate("caches.keys()") == ["s2r-shell-0.5.99-1"], pu.evaluate("caches.keys()"))
     U.close()
     b.close()
 

@@ -841,7 +841,7 @@ function renderLink() {
 $("#link-pass-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   if (!pending || pending.type !== "locked") return;
-  const input = ev.target.elements.pass, btn = ev.target.querySelector("button");
+  const input = ev.target.elements.pass, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   // Cleared first, so the same error twice is a new change and is announced again (role="alert").
   fieldError(input, "#err-link-pass", null);
   if (!input.value) { await new Promise((r) => setTimeout(r, 60)); fieldError(input, "#err-link-pass", "link.pass_empty"); input.focus(); return; }
@@ -921,7 +921,7 @@ async function showStorage() {
 }
 $("#backup-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = ev.target.elements, btn = ev.target.querySelector("button");
+  const f = ev.target.elements, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   const issues = vault.passphraseIssues(f.pass1.value, f.pass2.value);
   fieldError(f.pass1, "#err-backup1", issues.includes("too_short") ? "protect.too_short" : null);
   fieldError(f.pass2, "#err-backup2", !issues.includes("too_short") && issues.includes("mismatch") ? "protect.mismatch" : null);
@@ -940,7 +940,7 @@ $("#backup-form").addEventListener("submit", async (ev) => {
 });
 $("#restore-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = ev.target.elements, btn = ev.target.querySelector("button");
+  const f = ev.target.elements, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   const file = f.file.files[0];
   // Each error shows under its field and is also announced (role="alert" on #restore-error).
   const fail = (input, sel, key) => { fieldError(input, sel, key); say("#restore-error", key); input.focus(); };
@@ -1041,7 +1041,7 @@ function showLock() {
 
 $("#unlock-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const input = ev.target.elements.passphrase, btn = ev.target.querySelector("button");
+  const input = ev.target.elements.passphrase, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   if (!input.value) { fieldError(input, "#unlock-error", "lock.empty"); input.focus(); return; }
   btn.disabled = true; fieldError(input, "#unlock-error", null); btn.textContent = t("lock.unlocking");
   try {
@@ -1062,7 +1062,7 @@ $("#unlock-form").addEventListener("submit", async (ev) => {
 
 $("#protect-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = ev.target.elements, btn = ev.target.querySelector("button");
+  const f = ev.target.elements, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   const issues = vault.passphraseIssues(f.pass1.value, f.pass2.value);
   fieldError(f.pass1, "#err-pass1", issues.includes("too_short") ? "protect.too_short" : null);
   fieldError(f.pass2, "#err-pass2", !issues.includes("too_short") && issues.includes("mismatch") ? "protect.mismatch" : null);
