@@ -49,7 +49,23 @@ class Store:
         if not isinstance(data, dict) or set(data) - {"keepsakes"} != {"version", "plans", "reflections"} or data["version"] != 1:
             raise RecordError("unrecognised store format")
         self._check(data)
+        if self._redate(data):
+            self.save(data)
         return data
+
+    @staticmethod
+    def _redate(data):
+        """Beta 0.5.1: keepsakes made in beta 0.4 take their plan's date once (the old date stays in
+        "date_was", which their signatures cover). Same rule as the web app."""
+        from . import keepsake
+        from .invite import happened_date
+        plans = {p["id"]: p for p in data["plans"]}
+        changed = False
+        for k in data.get("keepsakes", []):
+            plan = plans.get(k.get("plan_id"))
+            if plan and keepsake.redate(k, plan, happened_date(plan)):
+                changed = True
+        return changed
 
     @staticmethod
     def _check(data):

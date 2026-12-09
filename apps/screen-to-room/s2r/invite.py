@@ -245,15 +245,72 @@ def zone_transitions(tz, year):
     return out
 
 
+_WD = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
+
+
+def _dim(y, m):
+    return (dt.date(y + (m == 12), m % 12 + 1, 1) - dt.timedelta(days=1)).day
+
+
+def _wd(y, m, d):
+    return (dt.date(y, m, d).weekday() + 1) % 7  # Sunday = 0, as in JavaScript
+
+
+def _rule_of(stamp):
+    """A yearly rule for one clock change from its local start (same as core.mjs, beta 0.5.1)."""
+    y, m, d = int(stamp[:4]), int(stamp[4:6]), int(stamp[6:8])
+    n = -1 if d > _dim(y, m) - 7 else -(-d // 7)
+    return {"month": m, "day": f"{n}{_WD[_wd(y, m, d)]}", "time": stamp[9:]}
+
+
+def _rule_date(rule, year):
+    n, wd, m = int(rule["day"][:-2]), _WD.index(rule["day"][-2:]), rule["month"]
+    dim = _dim(year, m)
+    if n > 0:
+        d = 1 + ((wd - _wd(year, m, 1) + 7) % 7) + (n - 1) * 7
+    else:
+        d = dim - ((_wd(year, m, dim) - wd + 7) % 7)
+    return f"{year}{m:02d}{d:02d}"
+
+
 def vtimezone(tz, year):
-    tr, first = zone_transitions(tz, year), zone_offset(tz, _utc_ms(year))
-    kind0 = "DAYLIGHT" if tr and tr[0]["to"] < tr[0]["from"] else "STANDARD"
-    lines = ["BEGIN:VTIMEZONE", f"TZID:{tz}", f"BEGIN:{kind0}", "DTSTART:19700101T000000",
-             f"TZOFFSETFROM:{_ics_offset(first)}", f"TZOFFSETTO:{_ics_offset(first)}", f"END:{kind0}"]
-    for x in tr:
-        k = "DAYLIGHT" if x["to"] > x["from"] else "STANDARD"
-        lines += [f"BEGIN:{k}", f"DTSTART:{_wall_stamp(x['at'], x['from'])}", f"TZOFFSETFROM:{_ics_offset(x['from'])}",
-                  f"TZOFFSETTO:{_ics_offset(x['to'])}", f"END:{k}"]
+    """RFC 5545 VTIMEZONE (same output as core.mjs). Beta 0.5.1: yearly RRULEs when the zone's changes
+    follow one rule from the year before to five years after; otherwise the actual changes for the
+    year before to the year after; one fixed observance for a zone with no changes."""
+    years = [year - 1, year, year + 1, year + 2, year + 3, year + 4, year + 5]
+    alltr = [zone_transitions(tz, y) for y in years]
+    lines = ["BEGIN:VTIMEZONE", f"TZID:{tz}"]
+
+    def kind(x):
+        return "DAYLIGHT" if x["to"] > x["from"] else "STANDARD"
+
+    def block(x, extra=()):
+        return [f"BEGIN:{kind(x)}", f"DTSTART:{_wall_stamp(x['at'], x['from'])}", *extra,
+                f"TZOFFSETFROM:{_ics_offset(x['from'])}", f"TZOFFSETTO:{_ics_offset(x['to'])}", f"END:{kind(x)}"]
+
+    if all(not tr for tr in alltr):
+        o = zone_offset(tz, _utc_ms(year))
+        return lines + ["BEGIN:STANDARD", "DTSTART:19700101T000000", f"TZOFFSETFROM:{_ics_offset(o)}",
+                        f"TZOFFSETTO:{_ics_offset(o)}", "END:STANDARD", "END:VTIMEZONE"]
+    base = alltr[0]
+    rules = [_rule_of(_wall_stamp(x["at"], x["from"])) for x in base]
+    same = bool(base) and all(
+        len(tr) == len(base) and all(
+            x["from"] == base[j]["from"] and x["to"] == base[j]["to"]
+            and _wall_stamp(x["at"], x["from"]) == f"{_rule_date(rules[j], years[i])}T{rules[j]['time']}"
+            for j, x in enumerate(tr))
+        for i, tr in enumerate(alltr))
+    if same:
+        for j, x in enumerate(base):
+            lines += block(x, [f"RRULE:FREQ=YEARLY;BYMONTH={rules[j]['month']};BYDAY={rules[j]['day']}"])
+    else:
+        first = zone_offset(tz, _utc_ms(year - 1))
+        tr = alltr[0] + alltr[1] + alltr[2]
+        k0 = "DAYLIGHT" if tr and tr[0]["to"] < tr[0]["from"] else "STANDARD"
+        lines += [f"BEGIN:{k0}", "DTSTART:19700101T000000", f"TZOFFSETFROM:{_ics_offset(first)}",
+                  f"TZOFFSETTO:{_ics_offset(first)}", f"END:{k0}"]
+        for x in tr:
+            lines += block(x)
     lines.append("END:VTIMEZONE")
     return lines
 

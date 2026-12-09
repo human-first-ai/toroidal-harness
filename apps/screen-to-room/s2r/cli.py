@@ -205,7 +205,8 @@ def cmd_cosign_check(args, store):
     for k in store.load().get("keepsakes", []):
         sigs = k.get("sigs", [])
         ok = all(keepsake.verify(k, s) for s in sigs)
-        print(f"{k['id']}  {k['date']}  signatures: {len(sigs)}  {'valid' if ok else 'INVALID'}")
+        note = f"  (date corrected from the plan; was {k['date_was']})" if k.get("date_was") else ""
+        print(f"{k['id']}  {k['date']}  signatures: {len(sigs)}  {'valid' if ok else 'INVALID'}{note}")
 
 
 def cmd_reflect(args, store):
