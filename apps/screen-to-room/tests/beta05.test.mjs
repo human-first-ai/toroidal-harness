@@ -111,7 +111,7 @@ test("calendar folding never ends a line inside an escape", () => {
 });
 
 test("version 0.5 and translated file words", () => {
-  assert.equal(APP_VERSION, "0.5.0");
+  assert.match(APP_VERSION, /^0\.5\.\d+$/);
   assert.equal(backupFileName("2026-12-08", ES["file.backup_word"]), "copia-2026-12-08.json");
   assert.equal(backupFileName("2026-12-08"), "backup-2026-12-08.json");
 });

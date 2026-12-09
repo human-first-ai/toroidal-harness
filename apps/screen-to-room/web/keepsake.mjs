@@ -6,6 +6,7 @@
 // Beta 0.5 (privacy): links and signatures no longer carry how many people were there ("threads"),
 // and each keepsake gets its own signing key, so one person's keepsakes cannot be linked together by
 // a shared public key. Older v1 links and signatures are still read.
+// Beta 0.5.1: 0.4 keepsakes are re-dated from their plan (date_was keeps the signed date).
 // Optional co-signing: each keepsake can get an ECDSA P-256 key (WebCrypto). A keepsake travels by a
 // link the person sends themselves; the other device signs it and sends a reply link back, so both
 // copies hold both signatures. No blockchain, no server, no public record. The note is never signed
@@ -17,10 +18,11 @@ export function keepsakeErrors(k) {
   const e = [];
   if (typeof k !== "object" || k === null || Array.isArray(k)) return ["(root): not an object"];
   for (const f of ["id", "date", "title", "kind"]) if (!(f in k)) e.push(`'${f}' is required`);
-  for (const f of Object.keys(k)) if (!["id", "plan_id", "date", "title", "kind", "threads", "note", "sigs"].includes(f)) e.push(`unknown field '${f}'`);
+  for (const f of Object.keys(k)) if (!["id", "plan_id", "date", "date_was", "title", "kind", "threads", "note", "sigs"].includes(f)) e.push(`unknown field '${f}'`);
   if ("id" in k && !(typeof k.id === "string" && HEX12.test(k.id))) e.push("id: bad format");
   if ("plan_id" in k && !(typeof k.plan_id === "string" && HEX12.test(k.plan_id))) e.push("plan_id: bad format");
   if ("date" in k && !(typeof k.date === "string" && DATE.test(k.date))) e.push("date: YYYY-MM-DD");
+  if ("date_was" in k && !(typeof k.date_was === "string" && DATE.test(k.date_was))) e.push("date_was: YYYY-MM-DD");
   if ("title" in k && !(typeof k.title === "string" && [...k.title].length >= 1 && [...k.title].length <= 120)) e.push("title: 1-120 characters");
   if ("kind" in k && !["in_person", "phone_call"].includes(k.kind)) e.push("kind: in_person or phone_call");
   if ("threads" in k && !(Number.isInteger(k.threads) && k.threads >= 1 && k.threads <= 7)) e.push("threads: 1-7");
@@ -43,7 +45,8 @@ export const PALETTE = [["amber", "#B9792B"], ["teal", "#2F7F86"], ["slate", "#3
   ["moss", "#5E7D3A"], ["sky", "#3F7FBF"], ["plum", "#7A4E8C"], ["sand", "#A88B5E"]];
 export function seedOf(k) {
   let h = 0x811c9dc5; // FNV-1a over the UTF-8 bytes
-  for (const b of new TextEncoder().encode(`${k.id}|${k.title}|${k.date}|${k.kind}`)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  // A re-dated keepsake keeps its picture (seeded with the date it was made with). Beta 0.5.1.
+  for (const b of new TextEncoder().encode(`${k.id}|${k.title}|${k.date_was || k.date}|${k.kind}`)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
   return h;
 }
 function rng(seed) { // mulberry32
@@ -88,13 +91,26 @@ export async function signKeepsake(k, device) {
   const key = await crypto.subtle.importKey("jwk", device.jwk, ALG, false, ["sign"]);
   return { pub: device.pub, sig: b64urlEncode(new Uint8Array(await crypto.subtle.sign(SIGN, key, keepsakeMessage(k)))) };
 }
-export async function verifySig(k, s) {
+// Which signed form a signature covers: { version, date } or null. Beta 0.5.1: a keepsake re-dated from
+// its plan keeps the date its signatures were made with in "date_was", so they still check.
+export async function sigForm(k, s) {
   try {
     const key = await crypto.subtle.importKey("raw", b64urlDecode(s.pub), ALG, false, ["verify"]);
     const sig = b64urlDecode(s.sig);
-    if (await crypto.subtle.verify(SIGN, key, sig, keepsakeMessage(k, 2))) return true;
-    return Number.isInteger(k.threads) && await crypto.subtle.verify(SIGN, key, sig, keepsakeMessage(k, 1));
-  } catch { return false; }
+    const dates = [k.date, ...(k.date_was && k.date_was !== k.date ? [k.date_was] : [])];
+    for (const version of Number.isInteger(k.threads) ? [2, 1] : [2]) {
+      for (const date of dates) if (await crypto.subtle.verify(SIGN, key, sig, keepsakeMessage({ ...k, date }, version))) return { version, date };
+    }
+    return null;
+  } catch { return null; }
+}
+export const verifySig = async (k, s) => (await sigForm(k, s)) !== null;
+// Beta 0.5.1: a keepsake made in beta 0.4 (it still has "threads") was dated the day it was marked. It
+// takes its plan's date once; the old date stays in "date_was" for its signatures. Returns true if changed.
+export function redate(k, plan, date) {
+  if (!Number.isInteger(k.threads) || "date_was" in k || !plan || plan.status !== "happened" || date === k.date) return false;
+  k.date_was = k.date; k.date = date;
+  return true;
 }
 
 export const ASK_PREFIX = "k1.", REPLY_PREFIX = "k2.";

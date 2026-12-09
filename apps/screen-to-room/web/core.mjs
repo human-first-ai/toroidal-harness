@@ -27,7 +27,7 @@ export function humanTime(option, S, withYear = false) {
 // ---- time zones (beta 0.4) -----------------------------------------------------------------
 // A plan keeps the IANA time zone it was made in (plan.tz), so the invite can say which zone its
 // times are in and the calendar file means the same instant on every device. Mirrors s2r/invite.py.
-export const APP_VERSION = "0.5.0";
+export const APP_VERSION = "0.5.1";
 export const ZONE = /^(?:UTC|[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){1,2})$/;
 const offsetFormats = new Map();
 // UTC offset in minutes of zone `tz` at instant `ms`.
@@ -165,15 +165,51 @@ export function zoneTransitions(tz, year) {
   return out;
 }
 
-// RFC 5545 VTIMEZONE for the event's year: one observance for the start of the year, then one per change.
+// A yearly rule for one clock change, from its local (wall-clock) start: month, weekday and which
+// one in the month ("2SU" = second Sunday, "-1SU" = last Sunday). Beta 0.5.1.
+const WD = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+function ruleOf(stamp) {
+  const y = +stamp.slice(0, 4), m = +stamp.slice(4, 6), d = +stamp.slice(6, 8);
+  const dim = new Date(Date.UTC(y, m, 0)).getUTCDate(), wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return { month: m, day: `${d > dim - 7 ? -1 : Math.ceil(d / 7)}${WD[wd]}`, time: stamp.slice(9) };
+}
+// The local date in `year` that a rule names, as YYYYMMDD.
+function ruleDate(rule, year) {
+  const n = parseInt(rule.day, 10), wd = WD.indexOf(rule.day.slice(-2)), m = rule.month;
+  const dim = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  let d;
+  if (n > 0) { const first = new Date(Date.UTC(year, m - 1, 1)).getUTCDay(); d = 1 + ((wd - first + 7) % 7) + (n - 1) * 7; }
+  else { const last = new Date(Date.UTC(year, m - 1, dim)).getUTCDay(); d = dim - ((last - wd + 7) % 7); }
+  return `${year}${pad(m)}${pad(d)}`;
+}
+// RFC 5545 VTIMEZONE. Beta 0.5.1: when the zone's clock changes follow the same yearly rule (checked
+// against the real changes from the year before the event to five years after), each change is one
+// observance with an RRULE, starting the year before, so a calendar app gets every year right. If the
+// changes do not follow one rule, it falls back to the actual changes from the year before the event to
+// the year after. A zone with no changes gets one fixed observance.
 export function vtimezone(tz, year) {
-  const tr = zoneTransitions(tz, year), first = zoneOffset(tz, Date.UTC(year, 0, 1));
-  const kind0 = tr.length && tr[0].to < tr[0].from ? "DAYLIGHT" : "STANDARD";
-  const lines = ["BEGIN:VTIMEZONE", `TZID:${tz}`,
-    `BEGIN:${kind0}`, "DTSTART:19700101T000000", `TZOFFSETFROM:${icsOffset(first)}`, `TZOFFSETTO:${icsOffset(first)}`, `END:${kind0}`];
-  for (const x of tr) {
-    const k = x.to > x.from ? "DAYLIGHT" : "STANDARD";
-    lines.push(`BEGIN:${k}`, `DTSTART:${wallStamp(x.at, x.from)}`, `TZOFFSETFROM:${icsOffset(x.from)}`, `TZOFFSETTO:${icsOffset(x.to)}`, `END:${k}`);
+  const years = [year - 1, year, year + 1, year + 2, year + 3, year + 4, year + 5], all = years.map((y) => zoneTransitions(tz, y));
+  const lines = ["BEGIN:VTIMEZONE", `TZID:${tz}`];
+  const kind = (x) => (x.to > x.from ? "DAYLIGHT" : "STANDARD");
+  const block = (x, extra = []) => [`BEGIN:${kind(x)}`, `DTSTART:${wallStamp(x.at, x.from)}`, ...extra,
+    `TZOFFSETFROM:${icsOffset(x.from)}`, `TZOFFSETTO:${icsOffset(x.to)}`, `END:${kind(x)}`];
+  if (all.every((tr) => tr.length === 0)) {
+    const o = zoneOffset(tz, Date.UTC(year, 0, 1));
+    lines.push("BEGIN:STANDARD", "DTSTART:19700101T000000", `TZOFFSETFROM:${icsOffset(o)}`, `TZOFFSETTO:${icsOffset(o)}`, "END:STANDARD", "END:VTIMEZONE");
+    return lines;
+  }
+  const base = all[0], rules = base.map((x) => ruleOf(wallStamp(x.at, x.from)));
+  const same = base.length > 0 && all.every((tr, i) => tr.length === base.length && tr.every((x, j) => {
+    const r = rules[j];
+    return x.from === base[j].from && x.to === base[j].to && wallStamp(x.at, x.from) === `${ruleDate(r, years[i])}T${r.time}`;
+  }));
+  if (same) {
+    base.forEach((x, j) => lines.push(...block(x, [`RRULE:FREQ=YEARLY;BYMONTH=${rules[j].month};BYDAY=${rules[j].day}`])));
+  } else {
+    const first = zoneOffset(tz, Date.UTC(year - 1, 0, 1)), tr = [...all[0], ...all[1], ...all[2]];
+    const k0 = tr.length && tr[0].to < tr[0].from ? "DAYLIGHT" : "STANDARD";
+    lines.push(`BEGIN:${k0}`, "DTSTART:19700101T000000", `TZOFFSETFROM:${icsOffset(first)}`, `TZOFFSETTO:${icsOffset(first)}`, `END:${k0}`);
+    for (const x of tr) lines.push(...block(x));
   }
   lines.push("END:VTIMEZONE");
   return lines;

@@ -44,24 +44,40 @@ def sign(k, private_key):
     return {"pub": public_raw(private_key), "sig": b64url_encode(r.to_bytes(32, "big") + s.to_bytes(32, "big"))}
 
 
-def verify(k, sig):
+def sig_form(k, sig):
+    """Which signed form a signature covers: {"version", "date"} or None (same as keepsake.mjs). Beta 0.5.1:
+    a re-dated 0.4 keepsake keeps its signed date in "date_was"."""
     try:
         key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b64url_decode(sig["pub"]))
         raw = b64url_decode(sig["sig"])
         if len(raw) != 64:
-            return False
+            return None
         der = encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
     except (ValueError, KeyError, TypeError):
+        return None
+    dates = [k["date"]] + ([k["date_was"]] if k.get("date_was") and k.get("date_was") != k["date"] else [])
+    for version in ((2, 1) if isinstance(k.get("threads"), int) else (2,)):
+        for date in dates:
+            try:
+                key.verify(der, keepsake_message({**k, "date": date}, version), ec.ECDSA(hashes.SHA256()))
+                return {"version": version, "date": date}
+            except InvalidSignature:
+                continue
+    return None
+
+
+def verify(k, sig):
+    return sig_form(k, sig) is not None
+
+
+def redate(k, plan, date):
+    """Beta 0.5.1: a beta 0.4 keepsake (it still has "threads") takes its plan's date once; the old date
+    stays in "date_was" for its signatures. Returns True if it changed."""
+    if not isinstance(k.get("threads"), int) or "date_was" in k or not plan or plan.get("status") != "happened" \
+            or date == k["date"]:
         return False
-    for version in (2, 1):
-        if version == 1 and not isinstance(k.get("threads"), int):
-            continue
-        try:
-            key.verify(der, keepsake_message(k, version), ec.ECDSA(hashes.SHA256()))
-            return True
-        except (InvalidSignature, ValueError, KeyError, TypeError):
-            pass
-    return False
+    k["date_was"], k["date"] = k["date"], date
+    return True
 
 
 def _sig_ok(sig):

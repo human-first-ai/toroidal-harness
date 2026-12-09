@@ -19,7 +19,7 @@ import * as vault from "./vault.mjs";
 import { pickLanguage, loadStrings, fmt } from "./i18n.mjs";
 import { planToFragment, fragmentToPlan, backupData, backupFileName, checkBackup, backupPreview, mergeById,
   lockFragment, unlockFragment } from "./share.mjs";
-import { keepsakeErrors, keepsakeFor, weave, newKeepsakeKey, signKeepsake, verifySig, askFragment, fragmentToAsk,
+import { keepsakeErrors, keepsakeFor, weave, newKeepsakeKey, signKeepsake, verifySig, sigForm, redate, askFragment, fragmentToAsk,
   replyFragment, fragmentToReply } from "./keepsake.mjs";
 
 const KEY = "s2r.v1";
@@ -75,9 +75,20 @@ function clean(d) {
       const keys = Object.entries(d.keys).filter(([id, k]) => /^[0-9a-f]{12}$/.test(id) && deviceOk(k));
       if (keys.length) out.keys = Object.fromEntries(keys);
     }
+    // Beta 0.5.1: deleted plans kept for "Undo delete" (see deletePlan).
+    if (Array.isArray(d.deleted)) { const del = d.deleted.filter(tombOk).slice(-UNDO_MAX); if (del.length) out.deleted = del; }
     return out;
   }
   return empty();
+}
+// Beta 0.5.1: keepsakes made in beta 0.4 take their plan's date once (redate keeps the old one in date_was).
+function migrate(d) {
+  let changed = false;
+  for (const k of d.keepsakes) {
+    const plan = d.plans.find((p) => p.id === k.plan_id);
+    if (plan && redate(k, plan, happenedDate(plan))) changed = true;
+  }
+  return d && changed;
 }
 function readRaw() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } }
 const load = () => state;
@@ -131,7 +142,7 @@ function applyStrings() {
   $("#lang-select").value = S._meta.language;
   $('link[rel="manifest"]').setAttribute("href", S._meta.language === "es" ? "manifest.es.webmanifest" : "manifest.webmanifest");
   $("#clock-select").value = clockPref();
-  for (const t2 of document.querySelectorAll(".pass-toggle")) t2.textContent = t("pass.show");
+  nameToggles();
   updatePreviews();
 }
 // 12- or 24-hour times: the person's choice, or (Automatic) what this device's locale uses.
@@ -148,8 +159,25 @@ function applyClock() {
   } catch { /* keep the language's default */ }
 }
 async function getStrings(lang) { S = await loadStrings(lang); applyClock(); }
+// Beta 0.5.1 (bilingual B6): the sample plans follow the language while they still say exactly what the
+// sample said (anything the person typed is left alone). An unsigned sample keepsake follows its plan.
+const SAMPLE_IDS = { a1b2c3d4e5f6: [["title", "sample.coffee"], ["place", "sample.park"]], "0f9e8d7c6b5a": [["title", "sample.call"]] };
+function translateSamples(old) {
+  const d = load();
+  let changed = false;
+  for (const p of d.plans) {
+    for (const [field, key] of SAMPLE_IDS[p.id] || []) {
+      if (p[field] !== old[key] || old[key] === S[key]) continue;
+      if (field === "title") for (const k of d.keepsakes) if (k.plan_id === p.id && !k.sigs && k.title === p.title) k.title = S[key];
+      p[field] = S[key]; changed = true;
+    }
+  }
+  if (changed) save();
+}
 async function setLanguage(lang) {
+  const old = S;
   await getStrings(lang);
+  if (old && old !== S) translateSamples(old);
   applyStrings();
   render();
   if (current && !$("#invite-panel").hidden) fillInvite(load().plans.find((x) => x.id === current));
@@ -211,16 +239,47 @@ function render() {
     list.append(li);
   }
   renderLoom();
+  updateUndo();
 }
 
-// Beta 0.5: delete one plan (for example a duplicate), with "Undo delete" until the next change.
-let lastDeleted = null; // { plan, index, reflections, keepsakes }
+// Beta 0.5: delete one plan (for example a duplicate), with "Undo delete".
+// Beta 0.5.1: a plan with a reflection or keepsake asks first, and says what else goes (a keepsake signed
+// by two devices is named as such). Deleted plans are kept as tombstones inside the store (so the lock
+// encrypts them and a reload keeps them; never in a backup) for UNDO_MS, up to UNDO_MAX at a time, and
+// "Undo delete" brings them back newest first. Other changes no longer cancel the undo.
+const UNDO_MS = 24 * 3600 * 1000, UNDO_MAX = 5;
+const tombOk = (x) => !!x && typeof x === "object" && Number.isFinite(x.at) && Number.isInteger(x.index) && x.index >= 0
+  && !!x.plan && planErrors(x.plan).length === 0 && Array.isArray(x.reflections) && x.reflections.every((r) => reflectionErrors(r).length === 0)
+  && Array.isArray(x.keepsakes) && x.keepsakes.every((k) => keepsakeErrors(k).length === 0);
+// Drop tombstones past their time (and the signing keys of keepsakes that went with them).
+function purgeDeleted(d, now = Date.now()) {
+  if (!Array.isArray(d.deleted)) return false;
+  const keep = d.deleted.filter((x) => now - x.at < UNDO_MS && x.at <= now + 60000).slice(-UNDO_MAX);
+  if (keep.length === d.deleted.length) return false;
+  const gone = d.deleted.filter((x) => !keep.includes(x));
+  for (const x of gone) for (const k of x.keepsakes) if (d.keys && d.keys[k.id] && !d.keepsakes.some((y) => y.id === k.id)) delete d.keys[k.id];
+  if (keep.length) d.deleted = keep; else delete d.deleted;
+  return true;
+}
+function deleteConfirmText(d, plan) {
+  const items = [];
+  if (d.reflections.some((r) => r.plan_id === plan.id)) items.push(t("delete.item_reflection"));
+  for (const k of d.keepsakes.filter((x) => x.plan_id === plan.id)) {
+    const n = (k.sigs || []).length;
+    items.push(t(n >= 2 ? "delete.item_keepsake_cosigned" : n === 1 ? "delete.item_keepsake_signed" : "delete.item_keepsake"));
+  }
+  return items.length ? t("delete.confirm", { title: plan.title, items: joinNames(items, S) }) : null;
+}
 function deletePlan(id) {
   const d = load();
   const index = d.plans.findIndex((x) => x.id === id);
   if (index < 0) return;
   const plan = d.plans[index];
-  lastDeleted = { plan, index, reflections: d.reflections.filter((r) => r.plan_id === id), keepsakes: d.keepsakes.filter((k) => k.plan_id === id) };
+  const ask = deleteConfirmText(d, plan);
+  if (ask && !window.confirm(ask)) { say("#plans-status", "delete.kept", { title: plan.title }); focusPlan(id); return; }
+  purgeDeleted(d);
+  d.deleted = [...(d.deleted || []), { plan, index, reflections: d.reflections.filter((r) => r.plan_id === id),
+    keepsakes: d.keepsakes.filter((k) => k.plan_id === id), at: Date.now() }].slice(-UNDO_MAX);
   d.plans.splice(index, 1);
   d.reflections = d.reflections.filter((r) => r.plan_id !== id);
   d.keepsakes = d.keepsakes.filter((k) => k.plan_id !== id);
@@ -228,22 +287,33 @@ function deletePlan(id) {
   if (openKeepsakeId && !d.keepsakes.some((k) => k.id === openKeepsakeId)) { $("#keepsake-panel").hidden = true; openKeepsakeId = null; }
   save(); render();
   say("#plans-status", "status.deleted", { title: plan.title });
-  $("#undo-delete").hidden = false;
   $("#undo-delete").focus();
 }
+// The button names the plan it would bring back; it shows while any tombstone is still kept.
+function updateUndo() {
+  const d = load(), b = $("#undo-delete");
+  if (purgeDeleted(d)) save();
+  const last = (d.deleted || [])[(d.deleted || []).length - 1];
+  b.hidden = !last;
+  if (last) b.setAttribute("aria-label", t("btn.undo_delete_named", { title: last.plan.title }));
+}
 $("#undo-delete").addEventListener("click", () => {
-  if (!lastDeleted) return;
-  const d = load(), { plan, index, reflections, keepsakes } = lastDeleted;
-  lastDeleted = null; $("#undo-delete").hidden = true;
-  if (!d.plans.some((x) => x.id === plan.id)) {
-    d.plans.splice(Math.min(index, d.plans.length), 0, plan);
-    d.reflections.push(...reflections); d.keepsakes.push(...keepsakes);
+  const d = load();
+  purgeDeleted(d);
+  const x = (d.deleted || []).pop();
+  if (!d.deleted || !d.deleted.length) delete d.deleted;
+  if (!x) { save(); render(); return; }
+  if (!d.plans.some((p) => p.id === x.plan.id)) {
+    d.plans.splice(Math.min(x.index, d.plans.length), 0, x.plan);
+    const rid = new Set(d.reflections.map((r) => r.id)), kid = new Set(d.keepsakes.map((k) => k.id));
+    d.reflections.push(...x.reflections.filter((r) => !rid.has(r.id)));
+    d.keepsakes.push(...x.keepsakes.filter((k) => !kid.has(k.id)));
   }
   save(); render();
-  say("#plans-status", "status.restored", { title: plan.title });
-  focusPlan(plan.id);
+  say("#plans-status", "status.restored", { title: x.plan.title });
+  focusPlan(x.plan.id);
 });
-function clearUndo() { lastDeleted = null; $("#undo-delete").hidden = true; }
+function clearUndo() { $("#undo-delete").hidden = true; } // hides the button only (lock, erase); tombstones live in the store
 
 function focusPlan(id) {
   const h = document.getElementById(`plan-${id}`);
@@ -258,7 +328,7 @@ function setStatus(id, status) {
   const ks = d.keepsakes.find((k) => k.plan_id === id);
   if (status === "happened" && p.options.every((o) => zoneInstant(o, safeZone(p.tz)) > Date.now()) && !window.confirm(t("status.future_confirm"))) return;
   if (status === "planned" && ks && (ks.note || ks.sigs) && !window.confirm(t("status.keepsake_confirm"))) return;
-  p.status = status; clearUndo();
+  p.status = status;
   // The keepsake carries the plan's date (the latest option already past), not the day it was marked.
   if (status === "happened" && !ks) d.keepsakes.push(keepsakeFor(p, newId(), happenedDate(p)));
   if (status === "planned") {
@@ -438,7 +508,7 @@ $("#plan-form").addEventListener("submit", (ev) => {
   say("#plan-error", null);
   const d = load();
   if (!d.plans.length) requestPersist();
-  d.plans.push(plan); save(); clearUndo();
+  d.plans.push(plan); save();
   form.reset(); titleCount(); updatePreviews(); render(); openInvite(plan.id);
 });
 
@@ -451,13 +521,18 @@ $("#sms-form").addEventListener("submit", (ev) => {
   try { group = TransientGroup.parse(input.value); }
   catch (e) { say("#sms-status", ["none", "too_many"].includes(e.code) ? `sms.${e.code}` : "sms.bad_number"); return; }
   finally { input.value = ""; } // the field is cleared whatever happens
-  const link = group.handOff($("#invite-text").value, detectPlatform(navigator.userAgent, navigator.maxTouchPoints));
-  if (group.purged) say("#sms-status", group.size > 1 ? "sms.opening_group" : "sms.opening", { count: group.size });
-  // On a computer there is often no messages app: copy the invite as well, and say so.
+  const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
+  // Beta 0.5.1: on a computer, no sms: link is opened (it gave a blank tab and a system prompt).
+  // The invite is copied instead, and the numbers are cleared all the same.
   if (isDesktop()) {
+    group.handOff($("#invite-text").value, platform); // purges the numbers; the link is not used
+    window.__lastHandOff = { purged: group.purged, scheme: null, recipients: group.size }; // for tests; no numbers
     navigator.clipboard.writeText($("#invite-text").value).then(() => say("#sms-status", "sms.desktop"),
       () => say("#sms-status", "sms.desktop_manual"));
+    return;
   }
+  const link = group.handOff($("#invite-text").value, platform);
+  if (group.purged) say("#sms-status", group.size > 1 ? "sms.opening_group" : "sms.opening", { count: group.size });
   window.__lastHandOff = { purged: group.purged, scheme: link.split(":")[0], recipients: group.size }; // for tests; no numbers
   // Hand the link to the OS with a temporary anchor, then drop every reference to it.
   const a = document.createElement("a");
@@ -469,6 +544,8 @@ $("#sms-form").addEventListener("submit", (ev) => {
 function isDesktop() {
   return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
 }
+// On a computer, copying the invite is the main action; texting is for phones (beta 0.5.1).
+if (isDesktop()) { $("#sms-desktop-note").hidden = false; $("#sms-open").classList.add("secondary"); }
 
 // ---- share a plan as a link (beta 0.4) -----------------------------------------------------------
 $("#share-lock").addEventListener("change", (ev) => {
@@ -585,6 +662,21 @@ function fillKeepsake(id) {
   const mine = sigs.some((s) => pubs.has(s.pub));
   say("#keepsake-sigs", sigs.length >= 2 ? "keepsake.both" : mine ? "keepsake.waiting" : "keepsake.unsigned");
   $("#cosign-make").hidden = sigs.length >= 2;
+  // Beta 0.5.1: a re-dated 0.4 keepsake says so; an unsigned keepsake of a plan with several times can
+  // say which time it happened at (a signature covers the date, so then it stays).
+  const red = $("#keepsake-redated");
+  red.hidden = !k.date_was;
+  if (k.date_was) say(red, "keepsake.redated", { was: humanDate(k.date_was) }); else say(red, null);
+  const plan = load().plans.find((p) => p.id === k.plan_id);
+  const opts = plan ? [...new Set(plan.options)].sort() : [];
+  const choose = !sigs.length && opts.length > 1 && new Set(opts.map((o) => o.slice(0, 10))).size > 1;
+  $("#keepsake-when-row").hidden = !choose;
+  if (choose) {
+    const sel = $("#keepsake-when");
+    sel.replaceChildren(...opts.map((o) => { const op = document.createElement("option"); op.value = o.slice(0, 10); op.textContent = humanTime(o, S); return op; }));
+    sel.value = k.date;
+    if (sel.value !== k.date) { const op = document.createElement("option"); op.value = k.date; op.textContent = humanDate(k.date); sel.prepend(op); sel.value = k.date; }
+  }
   // A copy I signed for someone else (my signature is not the first): the reply link can be shown again.
   $("#reply-again").hidden = !(sigs.length >= 2 && !pubs.has(sigs[0].pub) && sigs.slice(1).some((s) => pubs.has(s.pub)));
 }
@@ -604,6 +696,14 @@ $("#note-form").addEventListener("submit", (ev) => {
   save();
   say("#keepsake-status", "keepsake.note_saved");
 });
+$("#keepsake-when").addEventListener("change", (ev) => {
+  const d = load(), k = d.keepsakes.find((x) => x.id === openKeepsakeId);
+  if (!k || (k.sigs || []).length || !/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) return;
+  k.date = ev.target.value;
+  save(); renderLoom(); fillKeepsake(k.id);
+  say("#keepsake-status", "keepsake.date_saved", { date: humanDate(k.date) });
+  $("#keepsake-when").focus();
+});
 $("#cosign-make").addEventListener("click", async () => {
   const d = load();
   const k = d.keepsakes.find((x) => x.id === openKeepsakeId);
@@ -612,7 +712,8 @@ $("#cosign-make").addEventListener("click", async () => {
   // A key for this keepsake only, made when someone first chooses to co-sign it.
   if (!mine) { mine = await signKeepsake(k, await keyFor(d, k.id)); k.sigs = [...(k.sigs || []), mine].slice(0, 2); }
   await save();
-  $("#cosign-url").value = `${linkBase()}#${askFragment(k, mine)}`;
+  const form = (await sigForm(k, mine)) || { version: 2, date: k.date };
+  $("#cosign-url").value = `${linkBase()}#${askFragment({ ...k, date: form.date }, mine, form.version === 1)}`;
   $("#cosign-out").hidden = false;
   fillKeepsake(k.id);
   say("#keepsake-status", "keepsake.link_ready");
@@ -659,9 +760,10 @@ function linkMessage(key) {
 async function handleFragment() {
   const frag = location.hash.slice(1);
   if (!LINK_RE.test(frag)) return;
+  linkReturn = null;
   if (!$("#lock-panel").hidden) { say("#lock-link", "link.waiting_locked"); $("#lock-link").hidden = false; return; }
   try {
-    if (frag.startsWith("s1.")) pending = { type: "locked", frag };
+    if (frag.startsWith("s1.")) { pending = { type: "locked", frag }; fieldError($("#link-pass-form").elements.pass, "#err-link-pass", null); }
     else if (frag.startsWith("p1.")) pending = { type: "plan", plan: fragmentToPlan(frag) };
     else if (frag.startsWith("k1.")) {
       const ask = fragmentToAsk(frag);
@@ -695,7 +797,8 @@ function renderLink() {
   if (pending.type === "locked") {
     say("#link-intro", "link.locked_intro");
     linkMode("locked");
-    fieldError($("#link-pass-form").elements.pass, "#err-link-pass", null);
+    // Beta 0.5.1: a re-render (for example a language switch) keeps the error, now in the new language;
+    // it is cleared only when a link is opened (handleFragment).
     return;
   }
   linkMode("preview");
@@ -719,7 +822,11 @@ function renderLink() {
     row(dl, "link.minutes", t("link.minutes_value", { minutes: p.duration_minutes }));
     body.append(dl);
     say("#link-accept", "link.save_plan");
-    if (saved) linkMode("message");
+    if (saved) {
+      linkMode("message");
+      const have = load().plans.find((x) => planKey(x) === planKey(p));
+      linkReturn = have ? `#plan-${have.id}` : null; // Close goes to the plan already saved
+    }
   } else {
     const k = pending.type === "ask" ? pending.keepsake : load().keepsakes.find((x) => x.id === pending.id);
     say("#link-intro", pending.type === "ask" ? "link.keepsake_intro" : "link.reply_intro", { title: k.title });
@@ -734,8 +841,10 @@ function renderLink() {
 $("#link-pass-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   if (!pending || pending.type !== "locked") return;
-  const input = ev.target.elements.pass, btn = ev.target.querySelector("button");
-  if (!input.value) { fieldError(input, "#err-link-pass", "link.pass_empty"); input.focus(); return; }
+  const input = ev.target.elements.pass, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
+  // Cleared first, so the same error twice is a new change and is announced again (role="alert").
+  fieldError(input, "#err-link-pass", null);
+  if (!input.value) { await new Promise((r) => setTimeout(r, 60)); fieldError(input, "#err-link-pass", "link.pass_empty"); input.focus(); return; }
   btn.disabled = true;
   try {
     let plan;
@@ -754,7 +863,7 @@ $("#link-accept").addEventListener("click", async () => {
     if (isSaved(pending.plan)) { renderLink(); return; }
     const p = { id: newId(), ...pending.plan, status: "planned", created: today() };
     if (planErrors(p).length) return linkMessage("link.bad");
-    d.plans.push(p); pending = null; clearFragment(); clearUndo(); save(); render();
+    d.plans.push(p); pending = null; clearFragment(); save(); render();
     $("#link-panel").hidden = true;
     say("#plans-status", "link.saved_plan", { title: p.title });
     focusPlan(p.id);
@@ -762,6 +871,7 @@ $("#link-accept").addEventListener("click", async () => {
     const mine = await signKeepsake(pending.keepsake, await keyFor(d, pending.keepsake.id));
     const k = { ...pending.keepsake, sigs: [pending.sig, mine] };
     d.keepsakes.push(k); pending = null; clearFragment(); await save(); render();
+    linkReturn = `#loom button[data-id="${k.id}"]`; // Close goes to the keepsake just signed (beta 0.5.1)
     linkMode("done");
     $("#link-reply-url").value = `${linkBase()}#${replyFragment(k.id, mine)}`;
     $("#link-reply").hidden = false;
@@ -784,10 +894,15 @@ $("#link-dismiss").addEventListener("click", () => {
   say("#plans-status", "link.dismissed");
   $("#h-plan").focus();
 });
+// Beta 0.5.1: Close returns focus to what the link was about (the keepsake just signed, or the plan
+// already saved), not to the top of the plan form.
+let linkReturn = null;
 $("#link-close").addEventListener("click", () => {
   pending = null; clearFragment();
   $("#link-panel").hidden = true;
-  $("#h-plan").focus();
+  const back = linkReturn && document.querySelector(linkReturn);
+  linkReturn = null;
+  (back || $("#h-plan")).focus();
 });
 $("#link-reply-copy").addEventListener("click", () => copyField("#link-reply-url", "#link-status", "share.copied"));
 window.addEventListener("hashchange", () => { handleFragment(); });
@@ -806,7 +921,7 @@ async function showStorage() {
 }
 $("#backup-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = ev.target.elements, btn = ev.target.querySelector("button");
+  const f = ev.target.elements, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   const issues = vault.passphraseIssues(f.pass1.value, f.pass2.value);
   fieldError(f.pass1, "#err-backup1", issues.includes("too_short") ? "protect.too_short" : null);
   fieldError(f.pass2, "#err-backup2", !issues.includes("too_short") && issues.includes("mismatch") ? "protect.mismatch" : null);
@@ -825,7 +940,7 @@ $("#backup-form").addEventListener("submit", async (ev) => {
 });
 $("#restore-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = ev.target.elements, btn = ev.target.querySelector("button");
+  const f = ev.target.elements, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   const file = f.file.files[0];
   // Each error shows under its field and is also announced (role="alert" on #restore-error).
   const fail = (input, sel, key) => { fieldError(input, sel, key); say("#restore-error", key); input.focus(); };
@@ -869,7 +984,7 @@ function restoreDone(key, vars) {
 $("#restore-merge").addEventListener("click", () => {
   if (!restoreData) return;
   const { data, added } = mergeById(load(), restoreData);
-  state = data; save(); clearUndo(); render();
+  state = data; save(); render();
   restoreDone(added ? "backup.merged" : "backup.merged_none");
 });
 $("#restore-replace").addEventListener("click", () => {
@@ -878,8 +993,7 @@ $("#restore-replace").addEventListener("click", () => {
   const { device, keys } = state; // signing keys never travel in a backup, so they stay
   state = { ...restoreData };
   if (device) state.device = device;
-  if (keys) state.keys = keys;
-  clearUndo();
+  if (keys) state.keys = keys; // (deleted plans waiting for undo belonged to the replaced data: gone)
   current = null; $("#invite-panel").hidden = true; $("#reflect-panel").hidden = true; $("#keepsake-panel").hidden = true;
   save(); render();
   restoreDone("backup.replaced");
@@ -927,12 +1041,13 @@ function showLock() {
 
 $("#unlock-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const input = ev.target.elements.passphrase, btn = ev.target.querySelector("button");
+  const input = ev.target.elements.passphrase, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   if (!input.value) { fieldError(input, "#unlock-error", "lock.empty"); input.focus(); return; }
   btn.disabled = true; fieldError(input, "#unlock-error", null); btn.textContent = t("lock.unlocking");
   try {
     const { data, key } = await vault.open(readRaw(), input.value);
     state = clean(data); vkey = key; input.value = ""; resetToggles(ev.target);
+    if (migrate(state)) save();
     say("#lock-link", null); $("#lock-link").hidden = true;
     showApp();
     say("#protect-status", "protect.unlocked");
@@ -947,7 +1062,7 @@ $("#unlock-form").addEventListener("submit", async (ev) => {
 
 $("#protect-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const f = ev.target.elements, btn = ev.target.querySelector("button");
+  const f = ev.target.elements, btn = ev.target.querySelector("button:not(.pass-toggle)"); // the submit button, not the show/hide toggle (0.5.1)
   const issues = vault.passphraseIssues(f.pass1.value, f.pass2.value);
   fieldError(f.pass1, "#err-pass1", issues.includes("too_short") ? "protect.too_short" : null);
   fieldError(f.pass2, "#err-pass2", !issues.includes("too_short") && issues.includes("mismatch") ? "protect.mismatch" : null);
@@ -983,6 +1098,18 @@ $("#lock-now").addEventListener("click", async () => {
 });
 
 // ---- show / hide passphrase (beta 0.5) ----------------------------------------------------------
+// Beta 0.5.1: each button has its own accessible name, starting with its visible text and naming its
+// field ("Show passphrase: Type it again"); two fields with the same label also get their section.
+function nameToggles() {
+  const all = [...document.querySelectorAll(".pass-toggle")];
+  const field = (b) => b.previousElementSibling.querySelector("[data-i18n]").textContent.trim();
+  const section = (b) => { const box = b.closest("section, div[id], form"); const h = box && box.closest("section, div[id]").querySelector("h3, h2"); return h ? h.textContent.trim() : ""; };
+  for (const b of all) {
+    b.textContent = t("pass.show");
+    const f = field(b), twin = all.some((o) => o !== b && field(o) === f);
+    b.setAttribute("aria-label", twin ? t("pass.show_in", { field: f, section: section(b) }) : t("pass.show_named", { field: f }));
+  }
+}
 // A toggle button after each passphrase field. It is reset to hidden whenever its form is used.
 function resetToggles(scope) {
   for (const b of scope.querySelectorAll(".pass-toggle")) {
@@ -1022,22 +1149,45 @@ async function checkNode() {
 function start() {
   const raw = readRaw();
   if (vault.isEnvelope(raw)) showLock();
-  else { state = clean(raw); showApp(); handleFragment(); }
+  else { state = clean(raw); if (migrate(state)) save(); showApp(); handleFragment(); }
   showStorage();
 }
 
 // Offline support (beta 0.2): cache the app so it opens with no connection. Data stays in localStorage.
-// Beta 0.5: when a new version's worker takes over a page that already had one, show a calm notice
-// with a Reload button instead of quietly running old code.
+// Beta 0.5.1: the "new version" notice shows only when the worker now in charge reports a version newer
+// than this page's own (SHELL_VERSION, kept equal to VERSION in sw.js). A first install, the same
+// version taking over again, or an older worker never shows it (0.5 could show it on the current version).
+const SHELL_VERSION = "s2r-shell-0.5.1-1";
+const versionParts = (v) => (/^s2r-shell-(\d+)\.(\d+)\.(\d+)-(\d+)$/.exec(v || "") || []).slice(1).map(Number);
+function newerShell(v) {
+  const a = versionParts(v), b = versionParts(SHELL_VERSION);
+  if (a.length !== 4) return false;
+  for (let i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return false;
+}
+function workerVersion(worker) {
+  return new Promise((resolve) => {
+    if (!worker) { resolve(null); return; }
+    const ch = new MessageChannel(), timer = setTimeout(() => resolve(null), 3000);
+    ch.port1.onmessage = (ev) => { clearTimeout(timer); resolve(typeof ev.data === "string" ? ev.data : null); };
+    try { worker.postMessage("s2r-version", [ch.port2]); } catch { clearTimeout(timer); resolve(null); }
+  });
+}
+async function checkUpdate() {
+  const v = await workerVersion(navigator.serviceWorker.controller);
+  $("#update-notice").hidden = !newerShell(v);
+}
+window.__checkUpdate = checkUpdate; // lets tests run the same check
 async function registerOffline() {
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
   try {
-    // A change from one worker to another is an update; the very first worker taking over is not.
+    // A change from one worker to another may be an update; the very first worker taking over is not.
     let known = navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (known) $("#update-notice").hidden = false;
+      if (known) checkUpdate();
       known = navigator.serviceWorker.controller;
     });
+    if (known) checkUpdate(); // a newer worker may already be in charge of this (older) page
     await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
     await navigator.serviceWorker.ready;
     say("#offline-status", "offline.ready");

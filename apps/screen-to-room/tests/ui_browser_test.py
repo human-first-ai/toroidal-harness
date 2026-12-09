@@ -65,11 +65,13 @@ with sync_playwright() as p:
        and "ATTENDEE" not in ics, ics)
 
     pg.fill("input[name=phone]", "555-0123")
+    tabs = len(ctx.pages)
     pg.click("#sms-form button[type=submit]")
     pg.wait_for_timeout(300)
     store = pg.evaluate("localStorage.getItem('s2r.v1')")
     hand = pg.evaluate("window.__lastHandOff || null")
-    ok("sms_hand_off_purged", hand == {"purged": True, "scheme": "sms", "recipients": 1}, hand)
+    # Beta 0.5.1: this is a desktop browser, so no sms: link is opened (no blank tab); the numbers are still purged.
+    ok("sms_hand_off_purged", hand == {"purged": True, "scheme": None, "recipients": 1} and len(ctx.pages) == tabs, [hand, len(ctx.pages)])
     ok("phone_field_cleared", pg.input_value("input[name=phone]") == "")
     ok("number_not_in_storage", "0123" not in store and "5550123" not in store)
 

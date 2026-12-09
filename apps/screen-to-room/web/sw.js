@@ -7,7 +7,9 @@
 // Beta 0.5: the files are fetched with cache: "reload" at install, so a new version never caches
 // stale copies from the browser's HTTP cache (that is how a 0.3 page could survive a reload). The
 // page shows a calm "new version, reload" notice when this worker takes over (see app.js).
-const VERSION = "s2r-shell-0.5.0-1";
+// Beta 0.5.1: the page asks the worker for its VERSION (a message with a reply port) and shows the
+// "new version" notice only when that version is newer than the page's own (app.js SHELL_VERSION).
+const VERSION = "s2r-shell-0.5.1-1";
 const SHELL = [
   "./",
   "index.html",
@@ -30,6 +32,10 @@ const SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "s2r-version" && event.ports && event.ports[0]) event.ports[0].postMessage(VERSION);
 });
 
 self.addEventListener("activate", (event) => {

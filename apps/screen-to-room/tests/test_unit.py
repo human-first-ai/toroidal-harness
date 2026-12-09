@@ -159,7 +159,8 @@ class InviteTests(unittest.TestCase):
     def test_ics_daylight_saving_offset(self):
         s = invite.ics(dict(PLAN, options=["2026-07-04T09:30"]), 0, tz=CHICAGO)
         self.assertIn("DTSTART;TZID=America/Chicago:20260704T093000", s)
-        self.assertIn("BEGIN:DAYLIGHT\r\nDTSTART:20260308T020000\r\nTZOFFSETFROM:-0600\r\nTZOFFSETTO:-0500", s)  # CDT is UTC-5 in July
+        # CDT is UTC-5 in July. Beta 0.5.1: the change is a yearly rule (second Sunday of March), from the year before.
+        self.assertIn("BEGIN:DAYLIGHT\r\nDTSTART:20250309T020000\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\nTZOFFSETFROM:-0600\r\nTZOFFSETTO:-0500", s)
 
     def test_ics_folds_long_lines_at_75_octets_without_splitting_characters(self):
         title = "🍝" * 40 + " plus a long tail of plain words to push past the limit"

@@ -48,7 +48,7 @@ def add_plan(pg, title):
 def unlock(pg, passphrase):
     pg.fill("#unlock-form input[name=passphrase]", passphrase)
     pg.click("#unlock-form button[type=submit]")
-    pg.wait_for_function("() => !document.querySelector('#unlock-form button').disabled", timeout=30000)
+    pg.wait_for_function("() => !document.querySelector('#unlock-form button[type=submit]').disabled", timeout=30000)
 
 
 httpd = make_server(0)

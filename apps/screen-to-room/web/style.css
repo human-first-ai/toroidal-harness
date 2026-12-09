@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT. Contributor: Grok (Grokbot). */
 :root { --slate: #1E242B; --amber: #D9A05B; --focus: #8A5200; --field: #767676; --cream: #F4EFE6; --ink: #1E242B; --muted: #5a6470; }
 * { box-sizing: border-box; }
-body { margin: 0; font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--cream); color: var(--ink); }
+body { margin: 0; font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: anywhere; hyphens: auto; background: var(--cream); color: var(--ink); }
 header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 1rem; }
 header { padding-top: 1.5rem; }
 h1 { margin: 0; font-size: 1.8rem; }
@@ -35,7 +35,11 @@ h3 { font-size: 1.05rem; margin: 1rem 0 .3rem; }
 button:disabled { opacity: .7; cursor: progress; }
 /* Beta 0.3: language switch in the header; long translated labels wrap instead of overflowing. */
 header .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
-label.lang { display: inline-flex; align-items: center; gap: .4rem; margin: 0; font-weight: 400; }
+label.lang { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; font-weight: 400; max-width: 100%; }
+/* Beta 0.5.1: at 195 px with large text the label and its select wrap and shrink instead of scrolling sideways. */
+label.lang select { max-width: 100%; min-width: 0; }
+fieldset { min-width: 0; } /* beta 0.5.1: a fieldset is otherwise as wide as its longest word (195 px, large text) */
+/* Long words ("Passphrase", "contraseña") at large text sizes break instead of pushing the page sideways (body rule above). */
 select { min-height: 44px; min-width: 44px; font: inherit; padding: .3rem .5rem; border: 1px solid var(--field); border-radius: .4rem; background: #fffdf9; color: var(--ink); }
 select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 label, button, legend, .hint, .error, #plans .meta { overflow-wrap: anywhere; }
@@ -62,7 +66,8 @@ input[aria-invalid="true"], textarea[aria-invalid="true"] { border: 2px solid #8
 #link-panel dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { #link-panel dl { grid-template-columns: 1fr; } #link-panel dd { margin-bottom: .4rem; } }
 .loom { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .6rem; }
-.loom button.thread { background: transparent; color: var(--ink); padding: .3rem; width: 8rem; display: flex; flex-direction: column; align-items: center; border: 1px solid #ddd5c8; }
+.loom li { max-width: 100%; min-width: 0; }
+.loom button.thread { background: transparent; color: var(--ink); padding: .3rem; width: 8rem; max-width: 100%; display: flex; flex-direction: column; align-items: center; border: 1px solid #ddd5c8; }
 .loom .caption { font-size: .85rem; overflow-wrap: anywhere; }
 svg.weave { width: 100%; max-width: 6.5rem; height: auto; display: block; }
 #keepsake-figure { margin: .5rem 0; }
